@@ -34,7 +34,7 @@ svg{display:block;flex-shrink:0}
 #load.done{opacity:0}
 .bootBlock,.photoNote{position:absolute;top:calc(6.7vh + env(safe-area-inset-top,0px))}
 .bootBlock{left:var(--margin);display:flex;flex-direction:column;align-items:flex-start}
-.brand{display:inline-flex;color:#fafaf7}
+.brand{display:inline-flex;color:#fafaf7}.brand-word{font-size:clamp(24px,2.1vw,48px);font-weight:750;letter-spacing:.19em;line-height:1;transform:skewX(-9deg);text-shadow:0 2px 18px #0008}
 .brand svg{height:.88em;width:auto}
 #load .brand{width:clamp(188px,min(22.5vw,39vh),525px)}
 #load .brand svg{width:100%;height:auto}
