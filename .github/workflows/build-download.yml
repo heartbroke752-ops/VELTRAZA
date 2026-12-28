@@ -1,0 +1,42 @@
+name: Build downloadable VELTRAZA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-portable:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build standalone game
+        run: npm run portable
+
+      - name: Give the download its VELTRAZA name
+        run: |
+          mkdir -p release
+          cp play/Strada.html release/VELTRAZA.html
+
+      - name: Publish downloadable game
+        uses: actions/upload-artifact@v4
+        with:
+          name: VELTRAZA-Standalone
+          path: release/VELTRAZA.html
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
