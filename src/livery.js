@@ -4,7 +4,7 @@ export const liveries=['Plain','Twin stripe','Targa','Triple Stripe']
 export const finishes=['Gloss','Satin','Pearl']
 export const rims=['Factory','Silver','Bronze','Graphite']
 export const designOptions=[liveries,finishes,rims]
-export const raceNumbers=['24','68','82']
+export const raceNumbers=['07','27','88']
 // Indexed by the starting slot, never by the live running order. The
 // two Vortex cars and the two Apex cars each have different stripe layouts.
 const gridDesigns=[
