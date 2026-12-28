@@ -1,8 +1,7 @@
-// Local road traffic shares the three collision footprints, wheel offsets and
-// swept chassis envelopes. Variant determines just the mesh, paint and roof.
-// Keep its random stream independent of the traffic and time-trial simulation.
+// VELTRAZA traffic fleet. Each vehicle shares the same collision and wheel systems.
+// Keep its random stream independent of traffic and time-trial simulation.
 export const localVehicles=[
-  'Viaggio Livia Turismo','Viaggio Rocca Q4','Viaggio Borgo Furgone'
+  'VELTRAZA NOVA TOURER','VELTRAZA RIDGELINE X','VELTRAZA CARGO VAN'
 ]
 const localPaint=[
   [0,4,0,5,6,7,3,5], [0,4,4,5,0,6,3,1], [4,4,2,6,1,3,4,4]
