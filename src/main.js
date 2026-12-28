@@ -24,7 +24,7 @@ const params=new URLSearchParams(location.search)
 const staging=params.get('test')==='1'
 const canvas=document.getElementById('world')
 const loader=document.getElementById('load')
-const saveKey='strada-passo-sera-1'
+const saveKey='veltraza-drive-1'
 function settings(){
   const p={
     sky:0,weather:0,layout:0,difficulty:0,camera:0,car:0,assist:0,gearbox:0,quality:0,dynamic:true,frameLimit:0,traffic:true,hands:true,imperial:true,vibration:false,cinematic:!matchMedia('(prefers-reduced-motion: reduce)').matches,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,
