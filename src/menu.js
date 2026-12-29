@@ -8,6 +8,7 @@ import {interiorFirst,limitView,photoCount,photoLabels,photoView} from './photo-
 import {OrbitGesture} from './orbit.js'
 import {lookouts} from './lookouts.js'
 import {sections,LENGTH,STAGE,bridges,tunnels,altitude,clamp,timeStr,finishName} from './route.js'
+import {drawWorldMap,pickWorldMapDistance} from './world-map.js'
 import {lineup,colours} from './motor.js'
 import {designOptions,designFor,raceNumbers} from './livery.js'
 import {weatherNames} from './climate.js'
@@ -138,6 +139,7 @@ export class Menu {
     this.app.audio.paused(true)
     this.gesture.clear()
     this.page=page
+    if(page==='route')this.mapChoice=this.app.state.d
     this.index=select
     this.root.hidden=false
     $('hud').hidden=true
@@ -259,10 +261,14 @@ export class Menu {
       footer=hints(['decrease','Prev','←'],['increase','Next','→'],['front','Rotate','C'],['back','Done','Esc'])
     }
     if(this.page==='route'){
-      body='<div class="stack"><div class="kicker">Eagle Summit &nbsp; / &nbsp; '+km(24)+'</div><canvas id="routeMap" width="932" height="224"></canvas>'+bookmark+
-       (event?'':row('lookouts','Scenic starts','view',icon('arrow',15)))+
+      const chosen=this.mapChoice??s.d
+      body='<div class="stack"><div class="kicker">VELTRAZA &nbsp; / &nbsp; FULL WORLD MAP</div>'+
+       '<canvas id="worldMap" width="960" height="610" aria-label="Interactive route map. Tap anywhere to choose a destination."></canvas>'+
+       '<div class="detail" id="mapStatus">Selected destination · '+km(chosen/1000)+' from the start. Tap anywhere on the road to move your marker.</div>'+
+       (event?'':row('mapTravel','Drive to selected location','pin',km(chosen/1000)))+
+       (event?'':row('lookouts','Scenic locations','view',icon('arrow',15)))+
        sections.map((v,i)=>row('sector-'+i,v.name,'#0'+(i+1),km(i*4))).join('')+
-       '<p class="detail">'+(event?'Finish or leave the event to start from a different section.':'Choose a section to start a new drive there.')+'</p></div>'
+       '<p class="detail">Gold = destination · White = your current position · Teal = named scenic locations.</p></div>'
       footer=backHint
     }
     if(this.page==='lookouts'){
@@ -334,7 +340,19 @@ export class Menu {
       this.root.innerHTML='<div class="panel">'+brand+'<h1>'+labelsMap[this.page]+'</h1>'+body+'</div><div class="breadcrumb">'+meta+'</div>'+footer
     }
     if(this.page==='lobby')this.app.duo.bind()
-    if(this.page==='route')drawRoute(s,p.imperial,mark)
+    if(this.page==='route'){
+      const map=$('worldMap')
+      drawWorldMap(map,this.mapChoice??s.d,s.d)
+      map.addEventListener('click',e=>{
+        this.mapChoice=pickWorldMapDistance(map,e.clientX,e.clientY)
+        drawWorldMap(map,this.mapChoice,s.d)
+        const status=$('mapStatus')
+        if(status)status.textContent='Selected destination · '+km(this.mapChoice/1000)+' from the start. Tap anywhere on the road to move your marker.'
+        const button=this.root.querySelector('[data-action="mapTravel"]')
+        if(button){const end=button.querySelector('.end');if(end)end.textContent=km(this.mapChoice/1000)}
+      })
+      map.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')e.stopPropagation()})
+    }
     this.items=Array.from(this.root.querySelectorAll('.row'))
     // Keep headings visible on short screens when opening a page. Otherwise
     // scrolling the first action into view skips the brief above a race grid.
@@ -521,6 +539,7 @@ export class Menu {
       return
     }
     if(name==='travelNow'){app.restart(this.choice*STAGE,'drive');return}
+    if(name==='mapTravel'){if(!event)app.restart(this.mapChoice??s.d,'drive');return}
     if(name==='garage')this.go(name,s.carId)
     else if(name==='trial'&&s.racing)this.go('endTrial')
     else this.go(name)
