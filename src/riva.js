@@ -104,7 +104,7 @@ export class Riva{
     if(this.player&&p.distanceToSquared(this.player.value)<121)p.copy(this.player.value)
     if(camera)this.frustum.setFromProjectionMatrix(this.vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     if(!force&&this.last===d&&this.all===all&&this.clip===!!camera&&this.density===density&&
-      this.ahead===ahead&&this.back===back&&this.forest===forest&&
+      this.ahead===ahead&&this.back===back&&this.turned===!!nature.turned&&this.forest===forest&&
       this.eye.distanceToSquared(p)<18.0625&&(!camera||this.unchanged()))return
     this.last=d
     this.all=all
@@ -117,8 +117,10 @@ export class Riva{
     if(camera)this.previous.copy(this.frustum)
     // A view change can happen on any frame. Leave room for the 5.5 m
     // refresh interval on either side of the drawn terrain boundaries.
-    this.depth.value.set(ahead-21,back-16)
-    const begin=d-back+7,end=d+ahead-12
+    const turned=this.turned=!!nature.turned
+    const forward=turned?back:ahead,behind=turned?ahead:back
+    this.depth.value.set(forward-21,behind-16)
+    const begin=d-behind+7,end=d+forward-12
     const near=.273+.727*density,far=.879+.121*density
     const distant=far*(ahead-21)/753,skyline=forest?forest/735:distant
     this.roots.update(nature,p,camera?this.frustum:null)

@@ -93,7 +93,9 @@ export class Drive {
     this.penalty+=penalty
     // Search backwards, never skip metres of the timed course. Stay in
     // the forward lane and clear both wrecks and following traffic.
-    const l=this.pair?.host?-1.786:1.786
+    // A driver heading back stays facing that way, in that side's lane.
+    const back=!this.racing&&!this.competing&&Math.cos(this.yaw)<0
+    const l=(this.pair?.host?-1.786:1.786)*(back?-1:1)
     let d=this.d
     for(let i=0;i<21;i++){
       const occupied=this.nearby.some(t=>{
@@ -110,6 +112,7 @@ export class Drive {
     this.l=l
     if(this.weather!=null)climate(this,this.weather,d)
     resetChassis(this)
+    if(back)this.yaw=this.camYaw=Math.PI
     this.vel=speed
     this.rpm=clamp(this.setRatio(true),955,this.maxRPM)
     this.prevHeading=heading(d)
@@ -121,6 +124,8 @@ export class Drive {
   }
   toggleCruise(){
     if(this.racing||this.competing||this.finished||this.wrecked)return false
+    // Cruise control only knows the way out.
+    if(!this.autopilot&&Math.cos(this.yaw)<.8)return false
     this.autopilot=!this.autopilot
     this.passing=null
     this.nextPlan=0

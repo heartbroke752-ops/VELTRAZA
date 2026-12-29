@@ -61,6 +61,8 @@ export class Strada {
     this.pacer=new FramePacer()
     this.hud=new HUD(name=>this.action(name))
     this.state=new Drive((type,data)=>this.event(type,data))
+    // No automatic steering: the driver takes every bend and may turn back.
+    this.state.freeDrive=true
     this.trial=new Trial()
     this.sectors=new SectorBook(staging)
     this.journey=new Journey(staging)

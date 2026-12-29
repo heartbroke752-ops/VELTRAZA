@@ -114,7 +114,7 @@ export async function loadSprigs(u,habitat){
     last=nature.last;density=nature.density;omni=all
     const factor=Math.min(1,Math.max(.69,density)),reach=17.85*factor+6.65
     mat.uniforms.shootRange.value=factor
-    const a=heading(last),fx=Math.sin(a),fz=-Math.cos(a)
+    const a=heading(last)+(nature.turned?Math.PI:0),fx=Math.sin(a),fz=-Math.cos(a)
     roadPoint(last,0,2.1,origin)
     groups[0].length=groups[1].length=0
     let used=0,stems=0

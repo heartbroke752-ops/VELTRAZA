@@ -5,6 +5,7 @@ import {bank,clamp,curve,grade,heading,mix,smooth,tunnelShade,LENGTH} from './ro
 
 const {abs,atan,atan2,cos,exp,max,min,sign,sin,sqrt,tanh}=Math
 export const damp=(a,b,g,t)=>mix(a,b,1-exp(-g*t))
+export const wrap=a=>a-Math.PI*2*Math.round(a/(Math.PI*2))
 const GRAVITY=9.81
 // Distances in metres, inertia per kg in m², redline speeds by gear in km/h.
 // front and drive give the front axle's share of static weight and torque.
@@ -212,7 +213,10 @@ export function stepChassis(s,input,dt){
   const rFeed=preview*u*feed/max(.82,1-s.l*preview)
   const straighten=clamp(speed*.53,.06,pilot?3.92:2.89)
   const headingError=clamp(course,-.47,.47)
-  const aimAssist=reverse?0:(rFeed-straighten*headingError)
+  // In free driving only cruise control follows the road. A driver holding
+  // the throttle keeps their own heading, and can turn round and go back.
+  const follow=auto||!s.freeDrive
+  const aimAssist=!follow||reverse?0:(rFeed-straighten*headingError)
   const demand=(s.angle+s.alignment)*inputMax*dir+(1-.727*s.hand)*aimAssist
   const target=clamp(demand,-inputMax*1.215,inputMax*1.215)
   const low=1-smooth(3,10,speed)
@@ -277,8 +281,8 @@ export function stepChassis(s,input,dt){
   const yawAcc=yawMoment+corrective-spin*(1-.63*s.hand)
   const maxSpin=auto ? .32:.986
   // Stability control arrests a developing spin before the car can face
-  // backwards in this road corridor, but leaves the driven axle free to slip.
-  const arrest=smooth(maxSpin*.561,maxSpin,abs(s.yaw))*smooth(.2,3,speed)
+  // backwards, unless the driver is free to turn all the way round.
+  const arrest=follow?smooth(maxSpin*.561,maxSpin,abs(s.yaw))*smooth(.2,3,speed):0
   let nextR=clamp(r+(yawAcc-sign(s.yaw)*arrest*14)*dt,-3.15,3.15)
   // Integrate momentum in the original frame, then rotate it into the
   // new body frame. An Euler approximation to the rotation added kinetic
@@ -291,7 +295,7 @@ export function stepChassis(s,input,dt){
   if(u>=0&&s.gear>0&&nextU<0||u<=0&&s.gear<0&&nextU>0)nextU=0
   if(speed<.137&&gas<.01&&s.reverseHold<=.39)nextU=0
   if((s.hand>.73||hand>.78)&&speed<.31)nextU=0
-  if(s.wrecked&&speed<.171||s.d===0&&nextU<0)nextU=0
+  if(s.wrecked&&speed<.171||s.d===0&&nextU*cy<0)nextU=0
   if(speed<7){
     const slowR=nextU*Math.tan(s.steer)/cfg.wb
     // At low road speed the tyres follow the rack only once lateral
@@ -314,8 +318,8 @@ export function stepChassis(s,input,dt){
   const progress=(forward*cy-right*sy)/(1-s.l*k)
   s.d=clamp(s.d+progress*dt,0,LENGTH)
   s.l+=s.lat*dt
-  if(s.d===0&&s.vel<0)s.vel=0
-  s.yaw+=.5*(r+s.rot)*dt-(heading(s.d)-rRoad)
+  if(s.d===0&&s.vel*cy<0)s.vel=0
+  s.yaw=wrap(s.yaw+.5*(r+s.rot)*dt-(heading(s.d)-rRoad))
   // Net acceleration loads the suspension. A parked car stays level.
   s.ax=damp(s.ax,clamp((forward-u)/dt,-17,13),13,dt)
   s.ay=damp(s.ay,clamp((right-v)/dt,-23,23),11,dt)
@@ -368,7 +372,10 @@ export function suspension(s,dt){
   spring(s,'pitch','pitchRate',pitch,338,13,rate,dt,-.075,.075)
   spring(s,'roll','rollRate',roll,302,12,rate,dt,-.126,.126)
   spring(s,'heave','heaveRate',heave,248,9.5,rate,dt,-.046,.044)
-  s.camYaw=damp(s.camYaw,clamp(s.yaw-.39*s.slide,-.623,.623),7.52,dt)
+  // Follow the short way round, and all the way once the car has turned.
+  const aim=wrap(s.yaw-.39*s.slide),turned=smooth(.75,1.45,abs(aim))
+  const goal=mix(clamp(aim,-.623,.623),aim,turned)
+  s.camYaw=wrap(s.camYaw+damp(0,wrap(goal-s.camYaw),7.52,dt))
   s.camRoll=damp(s.camRoll,clamp(s.ay*.00107,-.032,.032),5.41,dt)
   const scrape=s.scrape*.018*sin(s.time*62.9)
   s.shake=s.damage*.064*sin(s.time*82.3)+scrape+ride.vibration

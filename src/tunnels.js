@@ -157,8 +157,8 @@ export function readTunnelSurvey(buffer,materials=[]){
   for(const span of spans)span.frames=null
   return {
     root,
-    update(d,view,around=false){
-      const ahead=view?view.ahead-42:728,back=around&&view?view.back-15:226
+    update(d,view,around=false,turned=false){
+      const ahead=view?view.ahead-42:728,back=turned&&view?view.ahead-42:around&&view?view.back-15:226
       const factor=view?Math.max(1,view.verge*.98):1
       for(const row of spans){
         row.group.visible=d>row.a-ahead-36&&d<row.b+back+29

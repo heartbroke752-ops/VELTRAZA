@@ -314,7 +314,8 @@ export class Renderer {
     if(this.index===c&&!jump)return
     this.index=c
     this.landscape.warm(c)
-    const {road,rear}=this.view
+    let {road,rear}=this.view
+    if(this.turned)[road,rear]=[rear,road]
     for(const [k,g] of this.chunks)if(k<c-rear||k>c+road){
       this.chunks.delete(k);release(g)
     }
@@ -353,7 +354,8 @@ export class Renderer {
     const {d,l,vel}=s
     const a=heading(d)+(s.yaw||0)
     this.car.position.copy(roadPoint(d,l,-.00117*l*l+.009))
-    this.car.rotation.set(Math.atan(grade(d)),-a,Math.atan(bank(d)),'YXZ')
+    const along=Math.cos(s.yaw||0),across=Math.sin(s.yaw||0)
+    this.car.rotation.set(Math.atan(grade(d)*along+bank(d)*across),-a,Math.atan(bank(d)*along-grade(d)*across),'YXZ')
     const brake=s.brakeLight??s.brake??0,light=Math.max(this.u.under.value,s.lamps||0,this.u.dusk.value*.62,this.u.rainCloud.value*.895)
     this.car.pose(s.rearWheel??s.wheel??0,s.steer||0,s.pitch||0,s.roll||0,s.heave||0,brake,light,s.reverseLight,s.frontWheel,s.ride,shutter?s:null)
     setCoat(this.car.params,s)
@@ -394,7 +396,7 @@ export class Renderer {
   updateTraffic(s,orbit,shutter=false){
     const cars=this.trafficPool,lights=this.u.cars.value,axes=this.u.axes.value
     const list=s.nearby??[]
-    const back=this.look.enabled||this.incident?278:this.camIndex===4?146:26
+    const back=this.look.enabled||this.incident||this.turned?278:this.camIndex===4?146:26
     const visible=t=>t.active&&Math.abs(t.d-s.d)<278&&(t.d>s.d-back||orbit)
     for(const [t,car] of cars)if(!visible(t)||!list.includes(t)){
       if(car.data.lite)this.standby[car.data.variant??t.id].push(car)
@@ -463,17 +465,18 @@ export class Renderer {
       this.look.position(cam,s,this.car.position,this.camIndex)
     }else{
       const look=this.camIndex>=2
-      const lead=heading(d+12+speed*8)-a
-      const rot=a+(s.camYaw??s.yaw??0)*(look?.87:.42)
+      const turn=s.camYaw??s.yaw??0,along=Math.cos(turn)
+      const lead=heading(d+(12+speed*8)*along)-a
+      const rot=a+turn*mix(look?.87:.42,1,smooth(.65,1.45,Math.abs(turn)))
       const z=v.z+(look?0:(relAspect-1)*1.13+speed*.28)
       const y=v.y+(!look?(relAspect-1)*.52:0)
       const da=rot+(look?.04:.196)*lead
       cam.position.copy(this.car.position)
       cam.position.x-=Math.sin(rot)*z
       cam.position.z+=Math.cos(rot)*z
-      cam.position.y+=y-g*z+(s.shake||0)
+      cam.position.y+=y-g*along*z+(s.shake||0)
       cam.fov=v.fov+(relAspect-1)*(look?8:14)+speed*6
-      cam.rotation.set(Math.atan(g)-v.tilt+(s.pitch||0)*.32,-da,(s.camRoll||0)+bank(d)*.48,'YXZ')
+      cam.rotation.set(Math.atan(g*along)-v.tilt+(s.pitch||0)*.32,-da,(s.camRoll||0)+bank(d)*along*.48,'YXZ')
     }
     cam.updateProjectionMatrix();cam.updateMatrixWorld()
     this.u.eyePos.value.copy(cam.position)
@@ -572,6 +575,14 @@ export class Renderer {
   draw(s,time,orbit,still=false){
     this.r.info.reset()
     const d=s.d
+    // Roadside detail is built further in front than behind, so it has to
+    // be laid out again when the car turns to drive back down the road.
+    const turned=Math.cos(s.yaw||0)<(this.turned?.2:-.2)
+    if(turned!==!!this.turned){
+      this.turned=this.nature.turned=this.landscape.turned=turned
+      this.landscape.at=this.index=undefined
+      this.force=true
+    }
     this.stream(d)
     this.barriers.apply(s.rails,this.chunks,this.index)
     this.rig.update(d,time)
@@ -600,9 +611,10 @@ export class Renderer {
     collectLamps(this.u.lampOutput.value,this.car,this.localCars,this.reflector)
     this.scene.updateMatrixWorld()
     const around=!!orbit||this.look.enabled||this.incident
-    this.crinale.update(d,this.view,around)
-    this.bridges.update(d,this.view,around)
-    this.tunnels.update(d,this.view,around)
+    const wide=around||this.turned
+    this.crinale.update(d,this.view,wide)
+    this.bridges.update(d,this.view,wide,this.turned)
+    this.tunnels.update(d,this.view,wide,this.turned)
     this.nature.populate(d,this.force,around,this.cockpit.root.visible,this.camera)
     this.soil.update(this.landscape,d)
     this.ivy.update(this.nature,d,around)
@@ -647,7 +659,9 @@ export class Renderer {
     this.optics.expose(this.camera,this.car,time,reframe,still||!!orbit||time===0,this.motion,0,this.lens)
     this.prevView=this.camIndex
     this.force=false
-    this.visible(d,around?this.view.back:74,this.view.ahead)
+    const behind=around?this.view.back:74
+    if(this.turned)this.visible(d,this.view.ahead,behind)
+    else this.visible(d,behind,this.view.ahead)
     this.r.setRenderTarget(this.mainTarget)
     const restore=beginCoachView(this.car,this.camera,!around&&this.camIndex<2&&!still,this.crashes.player)
     const cover=this.car.cover

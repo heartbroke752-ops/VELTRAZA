@@ -1088,8 +1088,9 @@ export async function loadCockpit(u){
       return
     }
 
-    const bend=heading(s.d+12)-heading(s.d)
-    const turn=clamp((s.camYaw??s.yaw??0)-(s.yaw||0),-.22,.22)
+    const bend=heading(s.d+12*Math.cos(s.yaw||0))-heading(s.d)
+    const lag=(s.camYaw??s.yaw??0)-(s.yaw||0)
+    const turn=clamp(Math.atan2(Math.sin(lag),Math.cos(lag)),-.22,.22)
     const lateral=clamp(s.ay||0,-14,14)
     const acceleration=clamp(s.ax||0,-14,14)
     const pitch=s.pitch||0,roll=s.roll||0

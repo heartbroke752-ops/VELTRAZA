@@ -306,8 +306,8 @@ export function readSurvey(buffer,material){
   if(offset!==buffer.byteLength)throw Error('Invalid bridge data length')
   return {
     root,
-    update(d,view,around=false){
-      const ahead=view?view.ahead-50:702,back=around&&view?view.back-18:228
+    update(d,view,around=false,turned=false){
+      const ahead=view?view.ahead-50:702,back=turned&&view?view.ahead-50:around&&view?view.back-18:228
       const factor=view?Math.max(1,view.verge*.89):1
       for(const row of rows){
         row.span.visible=d>=row.a-ahead-58&&d<=row.b+back+40

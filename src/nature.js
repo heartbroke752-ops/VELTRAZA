@@ -178,11 +178,12 @@ export class Nature {
     }
     this.last=d;this.orbit=!!orbit;this.driver=driver;this.lastDensity=this.density
     const view=this.cachedView=this.view
-    const c=Math.floor(d/CHUNK),begin=c-(orbit?view.rear:driver?3:2)
-    const end=c+Math.ceil((view.forest+14)/CHUNK)
+    const c=Math.floor(d/CHUNK),face=this.turned?-1:1
+    const near=orbit?view.rear:driver?3:2,far=Math.ceil((view.forest+14)/CHUNK)
+    const begin=c-(this.turned?far:near),end=c+(this.turned?near:far)
     this.landscape.warm(c)
     const eye=roadPoint(d)
-    const angle=heading(d),fx=Math.sin(angle),fz=-Math.cos(angle)
+    const angle=heading(d),fx=Math.sin(angle)*face,fz=-Math.cos(angle)*face
     const density=this.density
     const aperture=camera?Math.max(.92,Math.tan(camera.fov*Math.PI/360)*camera.aspect+.193):2.73
     this.mat.uniforms.woodAnchor.value.set(eye.x,eye.z)
@@ -211,7 +212,7 @@ export class Nature {
         if(id>=24)continue
         const depth=dz*fz+dx*fx
         if(id===17){
-          const ahead=items[j+15]-d
+          const ahead=(items[j+15]-d)*face
           if(ahead< -rearTrees-8||ahead>view.forest+9)continue
         }else if(!orbit&&depth< -(driver&&id<=8?81:44))continue
         const range=Math.sqrt(dx*dx+dz*dz)

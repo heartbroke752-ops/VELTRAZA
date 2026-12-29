@@ -116,7 +116,7 @@ export async function loadIvy(u){
     previousDensity=density
     cycle++
     active.length=0
-    const a=heading(d),fx=Math.sin(a),fz=-Math.cos(a)
+    const a=heading(d)+(nature.turned?Math.PI:0),fx=Math.sin(a),fz=-Math.cos(a)
     for(let id=0;id<HOSTS;id++){
       const group=nature.sets[id+5],host=data.hosts[id]
       const m=group.instanceMatrix.array

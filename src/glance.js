@@ -33,10 +33,11 @@ export class Glance{
     const speed=smooth(2,70,abs(s.vel))
     const wide=index===1
     const rel=clamp(1.57/cam.aspect,1,2.4)-1
-    const lead=heading(d+12+speed*8)-a
+    const turn=s.camYaw??s.yaw??0,facing=cos(turn)
+    const lead=heading(d+(12+speed*8)*facing)-a
     const z=(wide?7.8:5.39)+rel*1.13+speed*.28
     const y=(wide?3.34:2.067)+rel*.52
-    const rot=(s.camYaw??s.yaw??0)*.42
+    const rot=turn*mix(.42,1,smooth(.65,1.45,Math.abs(turn)))
     const angle=this.angle+rot
     const cross=sin(angle),along=cos(angle)
     const gap=Math.max(.24,4.023+l*Math.sign(cross))
@@ -50,8 +51,8 @@ export class Glance{
     cam.position.z+=cos(a+angle)*radius
     cam.position.y+=height-g*radius*along-b*cross*radius+(s.shake||0)
     this.aim.copy(center)
-    const incline=atan(g)-(wide?.204:.147)+(s.pitch||0)*.32
-    this.aim.y+=mix(y-g*z+tan(incline)*z,this.rear?1.19:.899,t)
+    const incline=atan(g*facing)-(wide?.204:.147)+(s.pitch||0)*.32
+    this.aim.y+=mix(y-g*facing*z+tan(incline)*z,this.rear?1.19:.899,t)
     this.aim.x+=cos(a+angle)*lead*.196*radius*(1-t)
     this.aim.z+=sin(a+angle)*lead*.196*radius*(1-t)
     cam.lookAt(this.aim)

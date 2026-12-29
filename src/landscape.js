@@ -37,7 +37,7 @@ export class Landscape {
     }
   }
   contains(kind,index){
-    const step=index-this.at
+    const step=(index-this.at)*(this.turned?-1:1)
     if(kind==='soil')return Math.abs(step)<=1
     return step>=-this.rear&&step<=(kind==='grove'?this.forest:this.ahead)
   }
@@ -45,7 +45,7 @@ export class Landscape {
     if(at===this.at)return
     this.at=at
     this.next=[]
-    const add=(kind,index)=>this.next.push({kind,index:at+index})
+    const add=(kind,index)=>this.next.push({kind,index:at+(this.turned?-index:index)})
     for(const kind of ['road','grove','soil'])for(const i of this[kind].keys()){
       if(!this.contains(kind,i))this[kind].delete(i)
     }

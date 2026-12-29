@@ -100,7 +100,7 @@ export async function loadSottobosco(u){
     let farthest=0
     const factor=clamp(density,.68,1)
     const center=Math.floor(at/CHUNK)
-    const a=heading(at),fx=Math.sin(a),fz=-Math.cos(a)
+    const a=heading(at)+(nature.turned?Math.PI:0),fx=Math.sin(a),fz=-Math.cos(a)
     roadPoint(at,0,0,axis)
     eye.copy(player&&player.distanceToSquared(axis)<121?player:axis)
     for(const m of draw)m.count=0

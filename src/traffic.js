@@ -119,15 +119,17 @@ function plan(s){
       }
     }
     const dp=(s.d-t.d)*direction
+    // Speed along the road, negative while the driver heads back.
+    const along=s.vel*cos(s.yaw)
     const dx=abs(t.l-s.l)-abs(sin(s.yaw))*1.45
     if(dp>0&&dp<83&&dx<2.69){
       lane=2.717
-      if(direction===1||s.wrecked||s.vel<1.6){
-        target=min(target,follow(dp,t.speed,s.vel*direction))
+      if(s.wrecked||along*direction>-1.6){
+        target=min(target,follow(dp,t.speed,along*direction))
       }else if(dp<55){
         target=min(target,max(0,(dp-6.2)*.586))
       }
-    }else if(dp<=0&&dp>-42&&dx<3.12&&direction>0&&s.vel>t.speed+1.62){
+    }else if(dp<=0&&dp>-42&&dx<3.12&&direction>0&&along>t.speed+1.62){
       // Stay predictable, but leave more room to a faster touring driver.
       lane=max(lane,2.392)
     }
