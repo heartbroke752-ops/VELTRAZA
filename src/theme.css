@@ -1,0 +1,95 @@
+@import './theme-font.css';
+/* VELTRAZA racing skin: black plates, yellow edges, chequered corners.
+   Looks only; layout and behaviour come from style.css.
+   Delete the theme.css link in index.html to undo it. */
+:root{
+  --yellow:#ffd000;--yellow-hi:#ffe445;--black:#0c0c0d;--carbon:#19191b;--white:#fff;
+  --gold:var(--yellow);--amber:var(--yellow);
+  --race:'Veltraza Race',Bahnschrift,"Arial Narrow",sans-serif;
+  --checker:repeating-conic-gradient(#ffffff2e 0 25%,transparent 0 50%) right center/10px 10px;
+  --checker-dark:repeating-conic-gradient(#0000004d 0 25%,transparent 0 50%) right center/10px 10px;
+  --plate:polygon(10px 0,100% 0,100% calc(100% - 9px),calc(100% - 10px) 100%,0 100%,0 9px);
+  font-family:var(--race);
+}
+#hud,#load,#overlay,kbd,.rpm{font-family:var(--race);font-weight:600}
+kbd{font-family:var(--race)}
+
+/* Loading screen */
+#load .routeName{color:var(--yellow);font-style:italic;font-weight:700}
+.loadMeter{background:var(--black);border:2px solid var(--yellow);border-radius:8px;padding:12px 16px;font-style:italic;text-transform:uppercase}
+#bar{height:10px;background:#3a3a3d;border-radius:6px;overflow:hidden}
+#bar:after{background:var(--yellow)}
+.photoNote{background:var(--black);border:2px solid var(--yellow);border-radius:8px;padding:10px 18px;font-style:italic}
+
+/* Menu background */
+#overlay#overlay:not(.photo):before{
+  background:linear-gradient(90deg,#050506fa,#0c0c0df0 calc(100% - 22vw),#0c0c0da8 calc(100% - 14vw),transparent);
+}
+#overlay#overlay:not(.photo):after{background:radial-gradient(ellipse at 68% 50%,transparent 45%,#000000a8 100%)}
+
+/* Title banner with hazard stripes */
+#overlay#overlay .panel h1{
+  transform:none;align-self:flex-start;font-style:italic;font-weight:800;letter-spacing:.03em;
+  padding:.08em .6em .14em .5em;color:var(--white);
+  background:repeating-linear-gradient(115deg,var(--yellow) 0 .16em,transparent .16em .3em) right top/.95em .24em no-repeat,var(--black);
+  border:2px solid var(--yellow);border-radius:.18em;
+}
+
+/* Buttons: :before is the yellow edge, :after the face inside it */
+#overlay#overlay .row{
+  font-style:italic;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--white);
+}
+#overlay#overlay .row:before,#overlay#overlay .row:after{display:block;
+  content:"";position:absolute;z-index:-1;height:auto;opacity:1;border:0;clip-path:var(--plate);
+}
+#overlay#overlay .row:before{inset:2px 0;background:#a88a00}
+#overlay#overlay .row:after{inset:4px 2px;background:var(--checker) no-repeat,var(--carbon);background-size:10px 10px,auto;background-position:right 8px center,0 0;background-repeat:repeat-y,repeat}
+#overlay#overlay .row:hover:before{background:var(--yellow)}
+#overlay#overlay .row:is(.selected,:focus-visible){color:var(--black);font-weight:800;filter:drop-shadow(0 0 7px #ffd000b0)}
+#overlay#overlay .row:is(.selected,:focus-visible):before{background:var(--yellow-hi)}
+#overlay#overlay .row:is(.selected,:focus-visible):after{background:var(--checker-dark),linear-gradient(180deg,var(--yellow-hi),var(--yellow) 60%,#f2bd00);background-size:10px 10px,auto;background-repeat:repeat-y,repeat;background-position:right 8px center,0 0}
+#overlay#overlay .row:is(.selected,:focus-visible) *{color:var(--black)}
+#overlay#overlay .row>svg{color:var(--yellow);stroke-width:2}
+#overlay#overlay .row:is(.selected,:focus-visible)>svg{color:var(--black)}
+#overlay .end{padding-right:20px}
+
+#overlay .kicker{color:var(--yellow);font-style:italic}
+#overlay .subhead{font-style:italic;font-weight:800;text-transform:uppercase}
+#overlay .dataRows>div{border-bottom:1px solid #ffd00055}
+#overlay .swatch{border:2px solid #a88a00;border-radius:3px}
+#overlay .swatch.on{outline:3px solid var(--yellow)}
+#overlay kbd{background:var(--black);color:var(--yellow);border:2px solid var(--yellow);border-radius:6px;font-weight:700}
+#overlay .hints{font-style:italic;font-weight:700}
+#overlay .hints button:hover{color:var(--yellow)}
+#overlay .breadcrumb{background:var(--black);border:2px solid var(--yellow);border-radius:8px;padding:.45em 1em;text-shadow:none;font-style:italic}
+
+/* Driving screen */
+#hud{--accent:var(--yellow);font-style:italic}
+#hud:before{display:none}
+#hud .objective .routeUnit,#hud #standing,#hud #timer{
+  background:var(--black);border:2px solid var(--yellow);border-radius:4px 14px;padding:.4em .8em .5em;text-shadow:none;box-shadow:0 4px 14px #0008;
+}
+#hud #timer:has(#chrono:empty){display:none}
+#hud #place{color:var(--yellow)}
+#hud #next{font-weight:800}
+#hud #progress{box-shadow:none}
+#hud #map{border-radius:50%;box-shadow:0 0 0 3px var(--yellow),0 0 0 8px var(--black),0 0 0 9px #a88a00,0 6px 20px #000a}
+#hud .instruments:before{inset:-2%;border-radius:50%;background:radial-gradient(circle,#232326 0 38%,#0c0c0df2 70%);box-shadow:0 0 0 3px var(--yellow),0 0 14px 3px #ffd00066,0 0 0 9px var(--black)}
+#hud #speedFace{transform:translate(-50%,-50%) skewX(-8deg)}
+#hud #gear{border:2px solid var(--yellow)}
+#hud .quick{gap:.45em;filter:none}
+#hud .quick i{display:none}
+#hud .quick button{background:var(--black);border-radius:50%;box-shadow:inset 0 0 0 2px var(--yellow),0 2px 8px #0009;width:2.1em;height:2.1em}
+#hud #signal:not(:empty){background:var(--yellow);color:var(--black);text-shadow:none;font-weight:800;border-radius:4px 12px;padding:.25em .9em}
+@media (pointer:coarse){
+  #hud .quick{height:44px;gap:6px}
+  #hud .quick button{width:40px;height:40px}
+  #hud #touch button{background:#0c0c0dd9;box-shadow:inset 0 0 0 2px var(--yellow)}
+  #hud #touch button[data-hold="throttle"]{background:linear-gradient(180deg,var(--yellow-hi),#f2bd00);color:var(--black)}
+  #hud #touch button.pressed{box-shadow:inset 0 0 0 3px var(--yellow),0 0 12px #ffd000b0}
+  #overlay#overlay .hints button[data-action]:not([data-action="back"]){background:var(--black);border:2px solid var(--yellow);border-radius:4px 12px}
+}
+/* The pause and settings pages hide or recolour parts of a row; restore them. */
+#overlay#overlay#overlay .row:is(.selected,:focus-visible){background:none;color:var(--black)}
+#overlay#overlay#overlay .row:is(.selected,:focus-visible):before{display:block}
+#overlay#overlay#overlay .row:is(.selected,:focus-visible) *{color:var(--black)}
