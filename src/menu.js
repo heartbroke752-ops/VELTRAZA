@@ -215,7 +215,7 @@ export class Menu {
     if(this.page==='route'){
       body='<div class="stack"><div class="kicker">Eagle Summit &nbsp; / &nbsp; '+km(24)+'</div><canvas id="routeMap" width="'+MAP_W+'" height="'+MAP_H+'" aria-label="Route map. Tap the road to mark a destination."></canvas>'+
        (event?'':'<div class="detail" id="mapStatus">'+this.mapStatus()+'</div>'+
-         row('mapGo','Drive there','pin')+row('mapJump','Jump there now','resume')+
+         (this.markAt()!=null?row('mapGo','Drive there','pin')+row('mapJump','Jump there now','resume'):'')+
          (s.destination!=null?row('mapClear','Remove destination','restart'):''))+bookmark+
        (event?'':row('lookouts','Scenic starts','view',icon('arrow',15)))+
        sections.map((v,i)=>row('sector-'+i,v.name,'#0'+(i+1),km(i*4))).join('')+
@@ -297,13 +297,14 @@ export class Menu {
     // scrolling the first action into view skips the brief above a race grid.
     this.highlight(this.index,false,this.index!==0)
   }
-  // The flag being placed: the set destination, else a short way ahead.
+  // The flag being placed, else the set destination. Null until chosen.
   markAt(){
-    const s=this.app.state
-    return this.mark??s.destination??clampMark(s.d+2000)
+    return this.mark??this.app.state.destination??null
   }
   mapStatus(){
-    const s=this.app.state,away=this.markAt()-s.d
+    const s=this.app.state,flag=this.markAt()
+    if(flag==null)return 'Tap the road, or use left and right, to choose a destination'
+    const away=flag-s.d
     const scale=this.app.prefs.imperial?.621371:1
     return 'Flag is '+(Math.abs(away)/1000*scale).toFixed(1)+(this.app.prefs.imperial?' mi ':' km ')+
       (away<0?'behind you':'ahead')
@@ -322,8 +323,13 @@ export class Menu {
     canvas.addEventListener('click',e=>{
       const box=canvas.getBoundingClientRect()
       this.mark=pickDistance((e.clientX-box.left)/box.width*MAP_W,(e.clientY-box.top)/box.height*MAP_H)
-      this.paintMap()
+      this.placed()
     })
+  }
+  // The first flag brings in the two travel choices.
+  placed(){
+    if(this.root.querySelector('[data-action="mapGo"]'))this.paintMap()
+    else this.build()
   }
   highlight(i,notify=true,scroll=true){
     if(!this.items?.length)return
@@ -401,7 +407,7 @@ export class Menu {
         this.orbit.azimuth+=right?.139:-.139;limitView(this.orbit);app.invalidate()
       }else if(this.page==='lobby'&&['duo-car','duo-sector'].includes(this.items[this.index]?.dataset.action))this.act('select',right?1:-1)
       else if(this.page==='route'&&!(s.racing||s.competing)){
-        this.mark=clampMark(this.markAt()+(right?MARK_STEP:-MARK_STEP));this.paintMap()
+        this.mark=clampMark((this.markAt()??s.d)+(right?MARK_STEP:-MARK_STEP));this.placed()
       }
       else if(this.page==='settings'||this.page==='workshop'&&this.items[this.index]?.dataset.action!=='factory')this.act('select',right?1:-1)
       else if(this.page==='trial')this.act('set-rival',right?1:-1)
@@ -463,6 +469,7 @@ export class Menu {
     if(name==='mapGo'||name==='mapJump'||name==='mapClear'){
       if(event||s.pair||this.page!=='route')return
       const flag=this.markAt()
+      if(flag==null&&name!=='mapClear')return
       if(name==='mapClear'){s.destination=this.mark=null;this.build();return}
       if(name==='mapJump'){s.destination=null;app.restart(flag,'drive');return}
       s.destination=flag
