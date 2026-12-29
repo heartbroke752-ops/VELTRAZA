@@ -56,7 +56,7 @@ for(const data of cars)test(data.label+' omits only triangles screened for the e
       const gate=gates[witness-1]
       for(let i=j;i<j+3;i++){
         const k=raw[i]
-        if(data.id===0&&k>=67055&&k<74516)assert.fail('Omitted movable aero')
+        if(data.id===0&&k>=65525&&k<72986)assert.fail('Omitted movable aero')
         if(!checkCorner(p,k,gate))assert.fail('Unscreened triangle '+j/3)
       }
       skipped++

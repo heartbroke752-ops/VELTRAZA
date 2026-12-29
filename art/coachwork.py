@@ -860,6 +860,8 @@ def glasshouse():
 # Machine lettering is drawn from centre lines by hand. Keep glyphs as geometry so
 # that the raised enamel catches the light on the rear casting.
 GLYPHS={
+    'X':(((0,0),(1,1)),((0,1),(1,0))),
+    'Z':(((0,1),(1,1),(0,0),(1,0)),),
     'V':(((0,1),(.41,.03),(.49,0),(.56,.03),(1,1)),),
     'E':(((1,1),(0,1),(0,0),(1,0)),((0,.49),(.82,.49))),
     'R':(((0,0),(0,1),(.79,1),(.94,.96),(1,.88),(1,.63),(.97,.57),(.89,.51),(.77,.49),(0,.49)),((.51,.49),(1,0))),
@@ -956,7 +958,7 @@ def registration():
     if lod:
         block('20 · Plate surround',pt(0,z,-.012),(.543,.025,.139),PIANO)
         block('20 · Number plate',pt(0,z),(.51,.024,.115),IVORY)
-        legend('20 · Registration',('VR 518 CS','VR 702 FR','VR 362 ST')[car],lambda x,y,d:(x,tail+offset-.014,y),0,z-.002,.072,.036,.051,.0095,DARK)
+        legend('20 · Registration',('VZ 007 AG','VZ 027 VR','VZ 082 ST')[car],lambda x,y,d:(x,tail+offset-.014,y),0,z-.002,.072,.036,.051,.0095,DARK)
         for side in (-1,1):
             block('20 · Country band',pt(.234*side,z,.014),(.039,.003,.114),BLUE)
         return
@@ -967,10 +969,10 @@ def registration():
         plate('20 · Plate country band',rect(.235*s,z,.038,.108,.004,3),lambda x,y,d:pt(x,y,d+.007),BLUE,.002,0)
         lathe('20 · Securing bolt',pt(s*.169,z+.046,.007),'y',[(0,.0045),(.0018,.004),(.002,.0005)],STEEL,8)
         lathe('20 · Star bolt head',pt(s*.169,z+.046,.0091),'y',[(0,.002),(.0002,.0002)],DARK,5)
-    legend('20 · Registration',('VR 518 CS','VR 702 FR','VR 362 ST')[car],
+    legend('20 · Registration',('VZ 007 AG','VZ 027 VR','VZ 082 ST')[car],
            lambda x,y,d:pt(x,y,.00825+d),0,z-.002,.072,.036,.051,.0092,DARK,stamped=True)
     legend('20 · Country','I',lambda x,y,d:pt(x,y,.008+d),-.235,z-.024,.026,.008,.01,.004,IVORY)
-    legend('20 · Province','VR',lambda x,y,d:pt(x,y,.008+d),.235,z-.022,.016,.009,.014,.0026,IVORY)
+    legend('20 · Province','VZ',lambda x,y,d:pt(x,y,.008+d),.235,z-.022,.016,.009,.014,.0026,IVORY)
     stars=[]
     for a in seq(0,tau,12)[:-1]:
         x,h=-.235+.011*cos(a),z+.025+.011*sin(a)
@@ -1092,13 +1094,13 @@ def corsaLights():
             grid('21 · Reversing lamp  /  divider',[-.0009,.0009],[-.623,.623],
                  lambda q,v:reverse(x+q,v,.0117),PIANO,rev=s<0)
     if lod:
-        legend('22 · Casting','VERONA',lambda x,z,d:lens(x,z,.029+d),0,.678,.0255,.046,.099,.0068,IVORY)
-        legend('22 · Designation','CORSA',lambda x,z,d:onEnd(-1,x,z,.016),-.054,.563,.027,.034,.047,.0062,ALLOY,.35)
-        legend('22 · Displacement','6S',lambda x,z,d:onEnd(-1,x,z,.016),.118,.563,.033,.038,.046,.0074,IVORY,.39)
+        legend('22 · Casting','VELTRAZA',lambda x,z,d:lens(x,z,.029+d),0,.678,0.0255,0.0350,0.0723,0.0058,IVORY)
+        legend('22 · Designation','APEX',lambda x,z,d:onEnd(-1,x,z,.016),-.054,.563,.027,.034,.047,.0062,ALLOY,.35)
+        legend('22 · Displacement','GT',lambda x,z,d:onEnd(-1,x,z,.016),.118,.563,.033,.038,.046,.0074,IVORY,.39)
     else:
-        legend('22 · Rear casting  /  Verona','VERONA',lambda x,z,d:lens(x,z,.009+d),0,.679,.0255,.046,.099,.0058,IVORY,raised=True)
-        legend('22 · Type designation  /  Corsa','CORSA',lambda x,z,d:onEnd(-1,x,z,.005+d),-.054,.563,.027,.034,.047,.0052,ALLOY,.35,True)
-        legend('22 · Type designation  /  6S','6S',lambda x,z,d:onEnd(-1,x,z,.005+d),.118,.563,.033,.038,.046,.0064,IVORY,.39,True)
+        legend('22 · Rear casting  /  Verona','VELTRAZA',lambda x,z,d:lens(x,z,.009+d),0,.679,0.0255,0.0350,0.0723,0.0049,IVORY,raised=True)
+        legend('22 · Type designation  /  Corsa','APEX',lambda x,z,d:onEnd(-1,x,z,.005+d),-.054,.563,.027,.034,.047,.0052,ALLOY,.35,True)
+        legend('22 · Type designation  /  6S','GT',lambda x,z,d:onEnd(-1,x,z,.005+d),.118,.563,.033,.038,.046,.0064,IVORY,.39,True)
 
 
 def liftWing():
@@ -1906,12 +1908,12 @@ def falcoTail():
         for x,z in reverse[2:-2:2]:
             grid('51 · Falco  /  prism break',[-.001,.001],[-.004,.003],
                  lambda u,v:lamp(x+u-.34*v,z+v,.0374),STEEL,rev=s<0)
-    legend('52 · Falco  /  rear casting','VERONA',lambda x,z,d:ribbon(x,z,.034+d),0,.687,.025,.041,.087,.0056,IVORY,raised=not lod)
+    legend('52 · Falco  /  rear casting','VELTRAZA',lambda x,z,d:ribbon(x,z,.034+d),0,.687,0.0250,0.0312,0.0635,0.0048,IVORY,raised=not lod)
     if lod:
-        legend('52 · Falco  /  type','FALCO',lambda x,z,d:onEnd(-1,x,z,.015),-.045,.549,.03,.042,.054,.006,IVORY,.39)
+        legend('52 · Falco  /  type','VORTEX',lambda x,z,d:onEnd(-1,x,z,.015),-.045,.549,.03,.037,.048,.006,IVORY,.39)
         legend('52 · Falco  /  R','R',lambda x,z,d:onEnd(-1,x,z,.015),.139,.551,.039,.055,.06,.008,RED,.44)
     if not lod:
-        legend('52 · Falco  /  type','FALCO',lambda x,z,d:onEnd(-1,x,z,.007+d),-.045,.549,.03,.042,.054,.006,IVORY,.39,True)
+        legend('52 · Falco  /  type','VORTEX',lambda x,z,d:onEnd(-1,x,z,.007+d),-.045,.549,.03,.037,.048,.006,IVORY,.39,True)
         legend('52 · Falco  /  badge backing','R',lambda x,z,d:onEnd(-1,x,z,.006+d),.137,.549,.039,.055,.06,.012,PIANO,.44,True)
         legend('52 · Falco  /  R','R',lambda x,z,d:onEnd(-1,x,z,.009+d),.139,.551,.039,.055,.06,.0075,RED,.44,True)
         # Reverse camera and integrated plate lamps on a cast black bridge.
@@ -2129,8 +2131,8 @@ def falcoAero():
         def number(x,z,d):
             return crest(x/.093,.061+.647*z,.0065+d)
         legend('57 · Falco  /  engine plaque','V10',number,0,0,.038,.031,.036,.0065,IVORY,raised=True)
-        legend('57 · Falco  /  trade mark','VERONA',lambda x,y,d:crest(y/.082,.504-x,.005+d),
-               0,0,.046,.041,.067,.007,SILVER,raised=True)
+        legend('57 · Falco  /  trade mark','VELTRAZA',lambda x,y,d:crest(y/.082,.504-x,.005+d),
+               0,0,0.0460,0.0312,0.0489,0.0059,SILVER,raised=True)
         for i in range(3):
             grid('57 · Falco  /  cover chevron',[-.532,0.,.532],[0.,.016],
                  lambda x,t:crest(x,.138+i*.043+.031*abs(x/.548)+t,.0033),RED if i==0 else ALLOY)
@@ -2403,7 +2405,7 @@ def straleTail():
                  lambda u,p:grille(.982*u,z+p[0],p[1]),ACCENT)
         grid('61 · Strale  /  badge recess',seq(-.338,.338,18),[.606,.713],
              lambda x,z:rear(x,z,.023),PIANO)
-    legend('61 · Strale  /  rear casting','VERONA',lambda x,z,d:rear(x,z,.031+d),0,.68,.028,.047,.096,.0062,IVORY,raised=not lod)
+    legend('61 · Strale  /  rear casting','VELTRAZA',lambda x,z,d:rear(x,z,.031+d),0,.68,0.0280,0.0357,0.0701,0.0053,IVORY,raised=not lod)
     if lod:
         for x in (-.714,-.286,.286,.714):
             block('61 · Strale  /  bumper guard',rear(x,.521,.027),(.061,.049,.12),DARK)
@@ -2411,7 +2413,7 @@ def straleTail():
             for z in (.312,.364,.416):
                 grid('61 · Strale  /  rear slat',seq(.322,.631,4),[z-.009,z+.009],
                      lambda x,y:onEnd(-1,s*x,y,.033),ALLOY,rev=s<0)
-    legend('61 · Strale  /  designation','STRALE',lambda x,z,d:rear(x,z,.031+d),-.047,.626,.024,.027,.039,.0046,SILVER,.26,not lod)
+    legend('61 · Strale  /  designation','STRIKE',lambda x,z,d:rear(x,z,.031+d),-.047,.626,.024,.027,.039,.0046,SILVER,.26,not lod)
     legend('61 · Strale  /  badge','82',lambda x,z,d:rear(x,z,.031+d),.113,.626,.024,.027,.037,.005,GOLD,.26,not lod)
     for s in (-1,1):
         for k,c in enumerate((.486,.713)):

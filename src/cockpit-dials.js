@@ -179,7 +179,7 @@ function engravings(){
   const c=sheet(768*density,768*density)
   c.scale(density,density)
   const codes=[
-    'VERONA','6 S','FALCO  R','STRALE  82','AIRBAG','↔','◒','PIT',
+    'VELTRAZA','GT','VORTEX  R','STRIKE  82','AIRBAG','↔','◒','PIT',
     'RS','TC','ABS','M','SPORT','+','–','◉',
     '≡','LIM','‹','›','SET','RES','◈','TEL',
     'SRC','OK','‹','›','−','+','◁','−',
