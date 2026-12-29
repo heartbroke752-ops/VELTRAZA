@@ -1,3 +1,4 @@
+import {loadBike} from './bike.js'
 import * as T from 'three'
 import {boscoData} from './bosco.js'
 import {handheld,SurfaceImages} from './surface-images.js'
@@ -263,6 +264,13 @@ export class Renderer {
     this.trails.reset()
     this.force=true
   }
+  // Fetched only once somebody chooses it.
+  async loadBike(){
+    this.bikeLoad??=loadBike(this.u,common).then(bike=>{
+      this.bike=bike;bike.visible=false;this.scene.add(bike);this.force=true
+    }).catch(e=>{this.bikeLoad=null;throw e})
+    return this.bikeLoad
+  }
   setFidelity(view,scale,mirrorScale,adaptive=false){
     if(view!==this.view){
       this.view=view
@@ -361,6 +369,7 @@ export class Renderer {
     setCoat(this.car.params,s)
     this.car.updateAero?.(s)
     this.car.updateMatrixWorld()
+    if(s.riding)this.bike?.pose(s,this.car)
     const buddy=this.reflector
     buddy.position.copy(this.car.position)
     buddy.quaternion.copy(this.car.quaternion)
@@ -468,7 +477,7 @@ export class Renderer {
       const turn=s.camYaw??s.yaw??0,along=Math.cos(turn)
       const lead=heading(d+(12+speed*8)*along)-a
       const rot=a+turn*mix(look?.87:.42,1,smooth(.65,1.45,Math.abs(turn)))
-      const z=v.z+(look?0:(relAspect-1)*1.13+speed*.28)
+      const z=(v.z+(look?0:(relAspect-1)*1.13+speed*.28))*(s.riding&&!look?.8:1)
       const y=v.y+(!look?(relAspect-1)*.52:0)
       const da=rot+(look?.04:.196)*lead
       cam.position.copy(this.car.position)
@@ -482,6 +491,11 @@ export class Renderer {
     this.u.eyePos.value.copy(cam.position)
     this.car.visible=!driving&&(!!orbit||glance||this.camIndex<3)
     this.cockpit.root.visible=driving
+    const riding=!!(s.riding&&this.bike)
+    if(this.bike)this.bike.visible=riding&&this.car.visible
+    if(riding)this.car.visible=false
+    this.u.shadowSize?.value.set(riding?.34:1,riding?.55:1)
+    if(this.reflector)this.reflector.visible=!riding
     if(driving)this.cockpit.update(s,cam,this.car,seated,glance?this.look.angle:0)
   }
   shadow(plan){
@@ -607,7 +621,7 @@ export class Renderer {
     this.leaves.update(s,this.camera.position)
     this.trails.update(s,this.car,this.trafficPool)
     this.crashes.update(s,this.car,this.trafficLookup)
-    this.lampGlass.update(this.car,s,!this.cockpit.root.visible&&!this.crashes.player?.damaged)
+    this.lampGlass.update(this.car,s,!this.cockpit.root.visible&&!this.crashes.player?.damaged&&!(s.riding&&this.bike))
     collectLamps(this.u.lampOutput.value,this.car,this.localCars,this.reflector)
     this.scene.updateMatrixWorld()
     const around=!!orbit||this.look.enabled||this.incident

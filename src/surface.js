@@ -43,11 +43,15 @@ uniform vec4 cars[6];
 uniform vec4 lampOutput[7];
 uniform vec3 axes[6];
 uniform float brakePower,lampsOn;
+uniform vec2 shadowSize;
 uniform vec4 crashLight;
-vec3 localLight(vec3 w,vec3 p,vec3 axis,float brake,float lamps,float grain,vec4 bulbs,out float ao){
+vec3 localLight(vec3 w,vec3 p,vec3 axis,float brake,float lamps,float grain,vec4 bulbs,vec2 size,out float ao){
   vec3 delta=w-p;
   vec2 q=vec2(dot(delta.xz,vec2(-axis.z,axis.x)),dot(delta.xz,axis.xz));
   float d=abs(q.x);
+  // The shadow under the body is narrower and shorter below a motorcycle.
+  vec2 wide=q;q/=size;
+  float d0=d;d/=size.x;
   float mask=1.-smoothstep(.73,1.5,length(max(abs(q)-vec2(.12,1.25),vec2(0))));
   float blob=(1.-smoothstep(.52,1.26,d))*(1.-smoothstep(1.43,2.52,abs(q.y)));
   float contact=(1.-smoothstep(.76,1.14,d))*(1.-smoothstep(1.742,2.351,abs(q.y)));
@@ -59,6 +63,7 @@ vec3 localLight(vec3 w,vec3 p,vec3 axis,float brake,float lamps,float grain,vec4
   float roof=(1.-smoothstep(.587,1.212,top.x))*(1.-smoothstep(.826,1.992,top.y));
   float flanks=(1.-smoothstep(.79,1.321,belt.x))*(1.-smoothstep(1.563,2.445,belt.y));
   ao*=1.-.507*(1.-under)*(1.-rainCloud)*max(roof,flanks);
+  q=wide;d=d0;
   float rr=d-.724+grain*.08;
   float fall=exp(-abs(q.y+2.25)*1.46);
   float streak=exp(-abs(q.y+2.644)*.596-rr*rr*23.42);
@@ -197,7 +202,7 @@ void main(){
   base*=1.-.15*seal;
   float occlusion=1.-.44*smoothstep(3.96,4.588,lane)-.109*shoulder;
   float ao;
-  vec3 artificial=localLight(P,playerPos,playerDir,brakePower,max(inside,lampsOn),grain,lampOutput[0],ao);
+  vec3 artificial=localLight(P,playerPos,playerDir,brakePower,max(inside,lampsOn),grain,lampOutput[0],shadowSize,ao);
   if(crashLight.w>0.){
     vec3 q=crashLight.xyz-P;
     artificial+=vec3(1.,.317,.059)*crashLight.w*.63/(.31+dot(q,q));
@@ -207,7 +212,7 @@ void main(){
     vec3 dp=car.xyz-P;
     if(dot(dp,dp)<1089.){
       float a;
-      artificial+=localLight(P,car.xyz,axes[i],car.w,max(inside,lampsOn),grain,lampOutput[i+1],a);
+      artificial+=localLight(P,car.xyz,axes[i],car.w,max(inside,lampsOn),grain,lampOutput[i+1],vec2(1.),a);
       ao*=a;
     }
   }

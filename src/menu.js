@@ -9,6 +9,7 @@ import {OrbitGesture} from './orbit.js'
 import {lookouts} from './lookouts.js'
 import {sections,LENGTH,STAGE,clamp,timeStr,finishName} from './route.js'
 import {MAP_W,MAP_H,MARK_STEP,clampMark,drawWorldMap,pickDistance} from './world-map.js'
+import {bikeSpec} from './bike.js'
 import {lineup,colours} from './motor.js'
 import {designOptions,designFor,raceNumbers} from './livery.js'
 import {weatherNames} from './climate.js'
@@ -98,7 +99,7 @@ export class Menu {
     const narrow=['pause','photo'].includes(page)
     this.root.className=page+(narrow?'':' wide')
     if(page==='photo'){
-      this.photoIndex=this.app.prefs.camera===4?interiorFirst:0
+      this.photoIndex=this.app.prefs.camera===4&&!this.app.state.riding?interiorFirst:0
       this.orbit=photoView(this.photoIndex,this.app.state.carId)
     }else if(page==='garage'||page==='workshop'){
       if(!this.orbit?.garage)this.orbit={azimuth:.759,pitch:.205,radius:7.78,height:.66,fov:37,shift:.193,garage:true}
@@ -137,7 +138,7 @@ export class Menu {
     const event=s.racing||s.competing
     const labelsMap={lobby:'Private drive',duoFinish:'Starpoint Lighthouse',exitPair:'End drive?',pause:'Pause',race:'Road race',standings:'Standings',endRace:'Leave race',settings:'Settings',garage:'Garage',workshop:'Design',controls:'Controls',route:'Map',lookouts:'Scenic starts',viewpoint:'Travel',trial:'Time trial',finish:'Finish',splits:'Sector times',restart:'Restart',endTrial:'Leave trial',travel:'Travel',bookmark:'Continue'}
     const km=km=>(km*(p.imperial?.621371:1)).toFixed(1)+(p.imperial?' mi':' km')
-    const car=lineup[s.carId]
+    const car=s.car
     const mark=this.app.journey.option(s)
     const bookmark=mark?row('bookmark','Saved drive','pin',km(mark/1000)):''
     const times=s.sectorTimes.length?row('splits','Sector times','flag'):''
@@ -197,9 +198,10 @@ export class Menu {
       const paint=p.paints[s.carId]
       body='<div class="stack"><div class="kicker">VELTRAZA &nbsp; / &nbsp; '+car.year+'</div><div class="subhead">'+car.name+'</div><div class="detail">'+car.type+'</div>'+
        stats([['Power',car.power+' hp'],['Curb weight',car.weight.toLocaleString('en-US')+' kg'],['Top speed',Math.round(car.speed*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')]])+
-       '<div class="kicker">'+colours[paint][0]+'</div><div class="swatches">'+colours.map(([label,hex],i)=>'<button data-action="paint-'+i+'" aria-label="'+label+'" title="'+label+'" class="swatch '+(i===paint?'on':'')+'" style="--color:'+hex+'"></button>').join('')+'</div>'+
-       lineup.map((v,i)=>row('car-'+i,v.name,'#0'+(i+1),s.carId===i?icon('check'):'')).join('')+
-       row('workshop','Customise','tune',icon('arrow',15))+'</div>'
+       (s.riding?'':'<div class="kicker">'+colours[paint][0]+'</div><div class="swatches">'+colours.map(([label,hex],i)=>'<button data-action="paint-'+i+'" aria-label="'+label+'" title="'+label+'" class="swatch '+(i===paint?'on':'')+'" style="--color:'+hex+'"></button>').join('')+'</div>')+
+       lineup.map((v,i)=>row('car-'+i,v.name,'#0'+(i+1),s.carId===i&&!s.riding?icon('check'):'')).join('')+
+       (event||s.pair?'':row('bike',bikeSpec.name,'#0'+(lineup.length+1),s.riding?icon('check'):''))+
+       (s.riding?'':row('workshop','Customise','tune',icon('arrow',15)))+'</div>'
       footer=hints(['decrease','Paint','←'],['increase','Paint','→'],['front','Rotate','C'],['back','Done','Esc'])
     }
     if(this.page==='workshop'){
@@ -434,7 +436,7 @@ export class Menu {
     if(name==='front'){
       if(this.page==='photo'){
         if(app.saving)return
-        this.photoIndex=(this.photoIndex+1)%photoCount
+        this.photoIndex=(this.photoIndex+1)%(s.riding?interiorFirst:photoCount)
         this.orbit=photoView(this.photoIndex,s.carId,this.orbit)
         this.build()
       }else this.orbit.azimuth=Math.cos(this.orbit.azimuth)>0?2.385:.759
@@ -484,6 +486,12 @@ export class Menu {
       const id=Number(name.slice(4))
       this.busy=true
       try{await app.select(id);this.index=id;this.build()}finally{this.busy=false}
+      return
+    }
+    if(name==='bike'){
+      if(event||s.pair)return
+      this.busy=true
+      try{await app.ride();this.index=lineup.length;this.build()}finally{this.busy=false}
       return
     }
     if(name==='factory'||name==='repaint'||name.startsWith('order-')){

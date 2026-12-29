@@ -3,6 +3,7 @@ import {stepCoat} from './patina.js'
 import {RailHistory} from './rails.js'
 import {resetRide} from './ride.js'
 import {lineup} from './motor.js'
+import {bikeSpec} from './bike.js'
 import {clamp,heading,stageAt,STAGE,LENGTH} from './route.js'
 import {setup,resetChassis,setRatio,stepChassis,suspension} from './chassis.js'
 import {barrierContact,vehicleContact,mechanicalDamage,WRECK_DELTA_V} from './contact.js'
@@ -42,6 +43,8 @@ export class Drive {
     this.sampleWater=null
     this.carId=0
     this.mode='drive'
+    // Riding the motorcycle. Timed events are always driven in a car.
+    this.bike=false
     // Distance of the flag set on the map, if any.
     this.destination=null
     this.reset()
@@ -81,7 +84,8 @@ export class Drive {
     this.select(this.carId)
     this.updateTraffic(0)
   }
-  get car(){return lineup[this.carId]}
+  get riding(){return this.bike&&this.mode==='drive'&&!this.pair}
+  get car(){return this.riding?bikeSpec:lineup[this.carId]}
   get maxRPM(){return setup[this.carId].redline}
   get kmh(){return abs(this.vel)*3.6}
   get timing(){return this.runTime+this.penalty}

@@ -27,7 +27,7 @@ const loader=document.getElementById('load')
 const saveKey='veltraza-drive-1'
 function settings(){
   const p={
-    sky:0,weather:0,layout:0,difficulty:0,camera:0,car:0,assist:0,gearbox:0,quality:0,dynamic:true,frameLimit:0,traffic:true,hands:true,imperial:true,vibration:false,cinematic:!matchMedia('(prefers-reduced-motion: reduce)').matches,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,
+    sky:0,weather:0,layout:0,difficulty:0,camera:0,car:0,bike:false,assist:0,gearbox:0,quality:0,dynamic:true,frameLimit:0,traffic:true,hands:true,imperial:true,vibration:false,cinematic:!matchMedia('(prefers-reduced-motion: reduce)').matches,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,
     steering:0,reach:1,controlSize:1,contrast:1,leftPedals:false,
     muted:false,track:0,rival:0,sfx:.8,music:.38,fps:false,best:0,paints:lineup.map(c=>c.tint),designs:lineup.map(()=>designFor())
   }
@@ -99,6 +99,12 @@ export class Strada {
     this.applyPrefs()
     this.state.reset()
     this.journey.begin(this.state)
+    this.state.bike=this.prefs.bike
+    if(this.prefs.bike){
+      if(this.prefs.camera===4)this.prefs.camera=0
+      game.camIndex=this.prefs.camera
+      await game.loadBike().catch(e=>console.warn(e))
+    }
     report(.55,'Preparing the light')
     await Promise.all([sample,warmDevice(game,(v,stage)=>report(.55+.4*v,stage),this.prefs.camera===4)])
     report(.97,'Ready at Silverlake')
@@ -194,13 +200,25 @@ export class Strada {
     this.applyPrefs()
   }
   async select(id){
-    if(id===this.state.carId||(this.state.competing||this.state.racing)&&this.state.started)return
+    if((this.state.competing||this.state.racing)&&this.state.started)return
+    if(this.prefs.bike){
+      this.prefs.bike=this.state.bike=false
+      this.game.force=true;this.save();this.invalidate()
+    }
+    if(id===this.state.carId)return
     await this.game.changeCar(id,this.prefs.paints[id])
     this.state.select(id)
     this.prefs.car=id
     this.applyDesign()
     this.save()
     this.invalidate()
+  }
+  async ride(){
+    try{await this.game.loadBike()}
+    catch(e){console.warn(e);this.hud.toast('Could not load the bike');return}
+    this.prefs.bike=this.state.bike=true
+    this.game.force=true
+    this.applyPrefs()
   }
   applyDesign(){
     const id=this.state.carId
@@ -237,6 +255,9 @@ export class Strada {
     s.weather=g.rig.weather=light.weather
     climate(s,light.weather,s.d)
     g.rig.style=style
+    // There is no cabin to sit in on two wheels.
+    s.bike=p.bike
+    if(s.riding&&p.camera===4)p.camera=0
     g.camIndex=p.camera;g.motion=p.motion
     if(s.pair||!p.cinematic||this.reducedMotion.matches)s.incident=null
     g.cockpit.imperial=!!p.imperial
@@ -328,7 +349,7 @@ export class Strada {
     }
     if(name==='camera'){
       if(s.wrecked&&s.incident){s.incident=null;this.invalidate();return}
-      p.camera=(p.camera+1)%5
+      p.camera=(p.camera+1)%(s.riding?4:5)
       this.applyPrefs()
     }
     if(name==='next'){
