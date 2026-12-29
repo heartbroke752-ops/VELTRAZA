@@ -54,13 +54,14 @@ export class HUD{
         <div class="quick">
           <button class="tapCamera" data-hold="back" aria-label="Hold for rear view">`+icon('rear',18)+`</button>
           <button class="tapCamera" data-do="camera" aria-label="Change camera">`+icon('view',18)+`</button>
-          <button data-do="sound" id="sound" aria-label="Toggle audio" title="Toggle audio · M"></button>
+          <button data-do="map" aria-label="Map" title="Map · M">`+icon('pin',18)+`</button>
+          <button data-do="sound" id="sound" aria-label="Toggle audio" title="Toggle audio · T"></button>
           <i></i>
           <button data-do="pause" aria-label="Pause" title="Pause · Escape">`+icon('pause',18)+`</button>
         </div>
         <div id="fps" hidden></div>
       </div>
-      <div class="navigator"><canvas id="map" width="448" height="448" aria-label="Route ahead"></canvas></div>
+      <div class="navigator"><button data-do="map" aria-label="Open map" title="Map · M"><canvas id="map" width="448" height="448"></canvas></button></div>
       <div class="instruments">
         `+dial()+`
         <span id="gear">1</span>
@@ -112,7 +113,9 @@ export class HUD{
   }
   update(s,now,fps){
     const section=stageAt(s.d)
-    const dest=Math.min(LENGTH,(section+1)*STAGE)
+    // A flag set on the map takes over from the next section marker.
+    const flag=s.mode==='drive'?s.destination:null
+    const dest=flag??Math.min(LENGTH,(section+1)*STAGE)
     const v=s.kmh*(this.imperial?.621371:1)
     const racing=s.competing&&s.race
     if(this.current!==section||this.mode!==s.mode){
@@ -135,7 +138,9 @@ export class HUD{
       if(this.mapFrame.hidden!==onDash)this.mapFrame.hidden=onDash
       if(!this.compact&&!onDash)this.drawMap(s,dest)
       this.nextMap=now+48
-      text($('remain'),lengthLabel(dest-s.d,this.imperial))
+      text($('remain'),lengthLabel(Math.abs(dest-s.d),this.imperial))
+      const facing=Math.cos(s.yaw)<0?-1:1
+      text($('next'),flag!=null?((flag-s.d)*facing<0?'Flag: turn round':'Flag'):sections[section+1]?.name||finishName)
       $('progress').style.transform='scaleX('+clamp((s.d-section*STAGE)/STAGE,.01,1)+')'
       if(!$('fps').hidden)text($('fps'),fps>0?Math.round(fps)+' FPS':'— FPS')
     }

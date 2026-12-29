@@ -23,7 +23,8 @@ Press **W** to set off. Browser audio starts with an input. Press **Esc** for **
 | Q / E / B | Look left, right or behind |
 | R | Recover and repair |
 | V | Engage or disengage cruise in free drive |
-| M / N | Toggle sound / change music |
+| M | Map and destination |
+| T / N | Toggle sound / change music |
 | H / F | Toggle instruments / fullscreen |
 | P | Open or close Photo mode |
 | Esc | Pause or go back |

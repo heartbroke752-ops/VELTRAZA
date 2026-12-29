@@ -166,7 +166,7 @@ test('Menus restore selection and keep controller settings, paint, units and vie
   await m.act('back')
   await m.act('route')
   assert(by('routeMap'))
-  assert(ops.text.includes('24.0')||ops.text.includes('24'))
+  assert(ops.text.includes('24.0 km'))
   await m.act('sector-2')
   await m.act('travelNow')
   assert.equal(s.d,8000)

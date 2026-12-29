@@ -7,7 +7,8 @@ import {apertures,focusLabels,cabinFocus} from './lens.js'
 import {interiorFirst,limitView,photoCount,photoLabels,photoView} from './photo-views.js'
 import {OrbitGesture} from './orbit.js'
 import {lookouts} from './lookouts.js'
-import {sections,LENGTH,STAGE,bridges,tunnels,altitude,clamp,timeStr,finishName} from './route.js'
+import {sections,LENGTH,STAGE,clamp,timeStr,finishName} from './route.js'
+import {MAP_W,MAP_H,MARK_STEP,clampMark,drawWorldMap,pickDistance} from './world-map.js'
 import {lineup,colours} from './motor.js'
 import {designOptions,designFor,raceNumbers} from './livery.js'
 import {weatherNames} from './climate.js'
@@ -24,54 +25,6 @@ const labels={
   sky:['Journey','Afternoon','Sunset'],weather:weatherNames,
   camera:['Chase','Wide','Hood','Bumper','Cockpit'],
   track:tracks,assist:['Tour','Sport'],gearbox:['Automatic','Paddles'],rival:['Auto','Pace car','Off']
-}
-function drawRoute(s,imperial,bookmark){
-  const c=$('routeMap').getContext('2d')
-  const W=932,H=224
-  c.clearRect(0,0,W,H)
-  const points=[]
-  for(let i=0;i<=480;i++){
-    const d=i*50
-    points.push([23+i/480*(W-46),156-.343*altitude(d)])
-  }
-  c.save()
-  c.lineWidth=1.5
-  c.strokeStyle='#ffffff21'
-  for(let i=0;i<5;i++){
-    c.beginPath();c.moveTo(0,40*i+26);c.lineTo(W,40*i+26);c.stroke()
-  }
-  c.beginPath()
-  c.moveTo(23,182)
-  points.forEach(([x,y])=>c.lineTo(x,y))
-  c.lineTo(W-23,182);c.closePath()
-  const g=c.createLinearGradient(0,31,0,H)
-  g.addColorStop(0,'#ffb51256');g.addColorStop(1,'#ffb51202');c.fillStyle=g;c.fill()
-  // Bars beneath the longitudinal elevation profile share the portal
-  // and abutment stations of the actual road meshes.
-  for(const [list,tint] of [[bridges,'#84d5eaad'],[tunnels,'#dadfda7a']]){
-    c.fillStyle=tint
-    for(const [a,b] of list)c.fillRect(23+a*(W-46)/LENGTH,171,(b-a)*(W-46)/LENGTH,6)
-  }
-  c.lineJoin='round'
-  c.lineWidth=5.1
-  const p=Math.round(480*s.d/LENGTH)
-  for(const [color,arr] of [['#fff9',points],['#ffb512',points.slice(0,p+1)]]){
-    c.strokeStyle=color;c.beginPath();arr.forEach(([x,y])=>c.lineTo(x,y));c.stroke()
-  }
-  for(let j=0;j<=6;j++){
-    const [x,y]=points[j*80]
-    c.fillStyle=j*80<=p?'#ffb512':'#eee';c.beginPath();c.arc(x,y,7,0,Math.PI*2);c.fill()
-    c.font='21px Bahnschrift,Arial';c.textAlign='center';c.fillText(imperial?(4*j*.621371).toFixed(j===0?0:1):String(4*j),x,214)
-  }
-  if(bookmark){
-    const [x,y]=points[Math.round(480*bookmark/LENGTH)]
-    c.strokeStyle='#81f3e7';c.lineWidth=4
-    c.beginPath();c.moveTo(x,y-12);c.lineTo(x+12,y);c.lineTo(x,y+12);c.lineTo(x-12,y);c.closePath();c.stroke()
-  }
-  const [x,y]=points[p]
-  c.strokeStyle='#ffd854';c.lineWidth=4;c.beginPath();c.arc(x,y,12,0,Math.PI*2);c.stroke()
-  c.fillStyle='#ffb512';c.beginPath();c.arc(x,y,5,0,Math.PI*2);c.fill()
-  c.restore()
 }
 export class Menu {
   constructor(app){
@@ -134,6 +87,7 @@ export class Menu {
     this.app.invalidate()
   }
   show(page,select=0){
+    if(page==='route'&&this.page!=='route')this.mark=null
     this.app.clearInput()
     this.app.audio.paused(true)
     this.gesture.clear()
@@ -181,7 +135,7 @@ export class Menu {
   build(){
     const {state:s,prefs:p}=this.app
     const event=s.racing||s.competing
-    const labelsMap={lobby:'Private drive',duoFinish:'Starpoint Lighthouse',exitPair:'End drive?',pause:'Pause',race:'Road race',standings:'Standings',endRace:'Leave race',settings:'Settings',garage:'Garage',workshop:'Design',controls:'Controls',route:'The route',lookouts:'Scenic starts',viewpoint:'Travel',trial:'Time trial',finish:'Finish',splits:'Sector times',restart:'Restart',endTrial:'Leave trial',travel:'Travel',bookmark:'Continue'}
+    const labelsMap={lobby:'Private drive',duoFinish:'Starpoint Lighthouse',exitPair:'End drive?',pause:'Pause',race:'Road race',standings:'Standings',endRace:'Leave race',settings:'Settings',garage:'Garage',workshop:'Design',controls:'Controls',route:'Map',lookouts:'Scenic starts',viewpoint:'Travel',trial:'Time trial',finish:'Finish',splits:'Sector times',restart:'Restart',endTrial:'Leave trial',travel:'Travel',bookmark:'Continue'}
     const km=km=>(km*(p.imperial?.621371:1)).toFixed(1)+(p.imperial?' mi':' km')
     const car=lineup[s.carId]
     const mark=this.app.journey.option(s)
@@ -221,7 +175,7 @@ export class Menu {
       footer=done?'':backHint
     }
     if(this.page==='controls'){
-      const keys=[['Accelerate',['W','↑']],['Brake / Reverse',['S','↓']],['Steer',['A','D','←','→']],['Handbrake',['Space']],['Paddles down / up',['Z','X']],['Recover & repair',['R']],['Camera',['C']],['Look left / right',['Q','E']],['Look back',['B']],['Cruise',['V']],['Photo mode',['P']],['Toggle HUD',['H']],['Sound / Next song',['M','N']],['Fullscreen',['F']],['Pause',['Esc']]]
+      const keys=[['Accelerate',['W','↑']],['Brake / Reverse',['S','↓']],['Steer',['A','D','←','→']],['Handbrake',['Space']],['Paddles down / up',['Z','X']],['Recover & repair',['R']],['Camera',['C']],['Look left / right',['Q','E']],['Look back',['B']],['Cruise',['V']],['Photo mode',['P']],['Toggle HUD',['H']],['Map',['M']],['Sound / Next song',['T','N']],['Fullscreen',['F']],['Pause',['Esc']]]
       body='<div class="stack">'+stats(keys.map(([name,keys])=>[name,keys.map(v=>'<kbd>'+v+'</kbd>').join('')]))+'<div class="detail">Controller · Left stick to steer. Triggers for throttle and brake. Right stick to look around or pull it down to look back. LB and RB shift in Paddles mode. A for the handbrake, Y for camera, X for recovery and Menu to pause. In Photo mode, press C to cycle through three exterior views and four cabin views. Use F and G or LB and RB for aperture and focus.</div></div>'
       if(matchMedia('(pointer:coarse)').matches){
         const sliding=p.steering===0
@@ -259,10 +213,13 @@ export class Menu {
       footer=hints(['decrease','Prev','←'],['increase','Next','→'],['front','Rotate','C'],['back','Done','Esc'])
     }
     if(this.page==='route'){
-      body='<div class="stack"><div class="kicker">Eagle Summit &nbsp; / &nbsp; '+km(24)+'</div><canvas id="routeMap" width="932" height="224"></canvas>'+bookmark+
+      body='<div class="stack"><div class="kicker">Eagle Summit &nbsp; / &nbsp; '+km(24)+'</div><canvas id="routeMap" width="'+MAP_W+'" height="'+MAP_H+'" aria-label="Route map. Tap the road to mark a destination."></canvas>'+
+       (event?'':'<div class="detail" id="mapStatus">'+this.mapStatus()+'</div>'+
+         row('mapGo','Drive there','pin')+row('mapJump','Jump there now','resume')+
+         (s.destination!=null?row('mapClear','Remove destination','restart'):''))+bookmark+
        (event?'':row('lookouts','Scenic starts','view',icon('arrow',15)))+
        sections.map((v,i)=>row('sector-'+i,v.name,'#0'+(i+1),km(i*4))).join('')+
-       '<p class="detail">'+(event?'Finish or leave the event to start from a different section.':'Choose a section to start a new drive there.')+'</p></div>'
+       '<p class="detail">'+(event?'Finish or leave the event to start from a different section.':'Tap the road, or use left and right, to move the flag. Choose a section below to start a new drive there.')+'</p></div>'
       footer=backHint
     }
     if(this.page==='lookouts'){
@@ -334,11 +291,39 @@ export class Menu {
       this.root.innerHTML='<div class="panel">'+brand+'<h1>'+labelsMap[this.page]+'</h1>'+body+'</div><div class="breadcrumb">'+meta+'</div>'+footer
     }
     if(this.page==='lobby')this.app.duo.bind()
-    if(this.page==='route')drawRoute(s,p.imperial,mark)
+    if(this.page==='route')this.bindMap()
     this.items=Array.from(this.root.querySelectorAll('.row'))
     // Keep headings visible on short screens when opening a page. Otherwise
     // scrolling the first action into view skips the brief above a race grid.
     this.highlight(this.index,false,this.index!==0)
+  }
+  // The flag being placed: the set destination, else a short way ahead.
+  markAt(){
+    const s=this.app.state
+    return this.mark??s.destination??clampMark(s.d+2000)
+  }
+  mapStatus(){
+    const s=this.app.state,away=this.markAt()-s.d
+    const scale=this.app.prefs.imperial?.621371:1
+    return 'Flag is '+(Math.abs(away)/1000*scale).toFixed(1)+(this.app.prefs.imperial?' mi ':' km ')+
+      (away<0?'behind you':'ahead')
+  }
+  paintMap(){
+    const s=this.app.state,canvas=$('routeMap')
+    drawWorldMap(canvas.getContext('2d'),s.d,s.racing||s.competing?null:this.markAt(),
+      this.app.prefs.imperial?'14.9 mi':'24.0 km')
+    const status=$('mapStatus')
+    if(status)status.textContent=this.mapStatus()
+  }
+  bindMap(){
+    const canvas=$('routeMap'),s=this.app.state
+    this.paintMap()
+    if(s.racing||s.competing)return
+    canvas.addEventListener('click',e=>{
+      const box=canvas.getBoundingClientRect()
+      this.mark=pickDistance((e.clientX-box.left)/box.width*MAP_W,(e.clientY-box.top)/box.height*MAP_H)
+      this.paintMap()
+    })
   }
   highlight(i,notify=true,scroll=true){
     if(!this.items?.length)return
@@ -415,6 +400,9 @@ export class Menu {
       }else if(this.page==='photo'){
         this.orbit.azimuth+=right?.139:-.139;limitView(this.orbit);app.invalidate()
       }else if(this.page==='lobby'&&['duo-car','duo-sector'].includes(this.items[this.index]?.dataset.action))this.act('select',right?1:-1)
+      else if(this.page==='route'&&!(s.racing||s.competing)){
+        this.mark=clampMark(this.markAt()+(right?MARK_STEP:-MARK_STEP));this.paintMap()
+      }
       else if(this.page==='settings'||this.page==='workshop'&&this.items[this.index]?.dataset.action!=='factory')this.act('select',right?1:-1)
       else if(this.page==='trial')this.act('set-rival',right?1:-1)
       else if(this.page==='race')this.act('set-difficulty',right?1:-1)
@@ -472,6 +460,17 @@ export class Menu {
     if(event&&(name.startsWith('site-')||name.startsWith('sector-')||['siteNow','travelNow','bookmarkNow','race','raceNow','lookouts','trialNow'].includes(name)))return
     if(s.competing&&['trial','endTrial','endTrialNow'].includes(name))return
     if(!s.competing&&['endRace','endRaceNow','standings'].includes(name))return
+    if(name==='mapGo'||name==='mapJump'||name==='mapClear'){
+      if(event||s.pair||this.page!=='route')return
+      const flag=this.markAt()
+      if(name==='mapClear'){s.destination=this.mark=null;this.build();return}
+      if(name==='mapJump'){s.destination=null;app.restart(flag,'drive');return}
+      s.destination=flag
+      this.close()
+      app.hud.toast(flag<s.d?'Destination is behind you: turn round':'Destination set',2.6)
+      app.hud.nextMap=0
+      return
+    }
     if(name==='raceNow'){app.restart(0,'race');return}
     if(name==='endRaceNow'){app.restart(s.d,'drive');return}
     if(name.startsWith('car-')){

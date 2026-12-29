@@ -305,6 +305,10 @@ export class Strada {
       this.audio.cue('confirm')
       this.menu.show(name)
     }
+    if(name==='map'){
+      if(s.pair)this.hud.toast('The map is off during a shared drive')
+      else{this.audio.cue('confirm');this.menu.show('route')}
+    }
     if(name==='sound'){
       p.muted=!p.muted
       this.applyPrefs()
@@ -357,6 +361,7 @@ export class Strada {
       g.force=true
       hud.toast(data?.penalty?'Car repaired   +'+data.penalty+' s':'Car repaired',1.55)
     }
+    if(type==='arrive')hud.toast('You have arrived',3)
     if(type==='shiftLimit')hud.toast('Too fast for that gear',1.18)
     if(type==='pilot')this.audio.cue(data?'confirm':'back')
     if(type==='split')hud.toast(this.sectors.notice(s,this.trial,this.prefs.rival),3)

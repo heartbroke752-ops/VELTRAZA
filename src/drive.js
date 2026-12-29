@@ -42,6 +42,8 @@ export class Drive {
     this.sampleWater=null
     this.carId=0
     this.mode='drive'
+    // Distance of the flag set on the map, if any.
+    this.destination=null
     this.reset()
   }
   select(i){
@@ -257,6 +259,10 @@ export class Drive {
     }
     if(this.weather!=null)climate(this,this.weather,this.d)
     stepCoat(this,dt)
+    if(this.destination!=null&&this.mode==='drive'&&abs(this.d-this.destination)<30){
+      this.destination=null
+      this.event('arrive')
+    }
     this.peak=max(this.peak,this.kmh)
     this.legPeak=max(this.legPeak,this.kmh)
     this.prevHeading=heading(this.d)
