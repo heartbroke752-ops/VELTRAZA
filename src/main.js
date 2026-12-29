@@ -299,10 +299,6 @@ export class Strada {
   action(name){
     if(!this.ready||this.menu.page)return
     const s=this.state,p=this.prefs
-    if(name==='map'){
-      this.audio.cue('confirm')
-      this.menu.show('route')
-    }
     if(name==='pause'||name==='photo'){
       this.audio.cue('confirm')
       this.menu.show(name)
