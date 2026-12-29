@@ -1,13 +1,13 @@
 // VELTRAZA photo gallery: original road-car identities replaced with our own fictional lineup.
 import {asset} from './asset.js'
 export const plates=[
-  [2,'Starting Grid','Silverlake Run',.47],
-  [8,'VELTRAZA VORTEX R','Eagle Summit',.73],
-  [5,'VELTRAZA APEX GT','Eagle Summit',.50],
-  [1,'VELTRAZA VORTEX R','Eagle Summit',.42],
+  [2,'Starting Grid','Silverlake Run',.45],
+  [8,'VELTRAZA VORTEX R','Pinewood Forest',.40],
+  [5,'VELTRAZA APEX GT','Eagle Summit',.52],
+  [1,'VELTRAZA VORTEX R','Pinewood Forest',.53],
   [3,'VELTRAZA APEX GT','Eagle Summit',.56],
   [6,'VELTRAZA STRIKE 82','Eagle Summit',.50],
-  [7,'VELTRAZA VORTEX R','Eagle Summit',.54],
+  [7,'VELTRAZA VORTEX R','Pinecrest',.45],
   [4,'VELTRAZA APEX GT','Eagle Summit',.57],
   [9,'VELTRAZA VORTEX R','Eagle Summit',.51]
 ]
