@@ -296,7 +296,7 @@ export class PrivateLink{
     // The fallback writes at most six snapshots per second per car.
     const ms=this.again?0:this.failures?Math.min(4100,this.failures*720):
       !this.start?Math.max(300,870-(performance.now()-t)):
-      direct&&this.fast?3200:Math.max(12,172-(performance.now()-t))
+      direct&&this.fast?15000:Math.max(12,172-(performance.now()-t))
     this.again=false
     this.wake(ms)
   }

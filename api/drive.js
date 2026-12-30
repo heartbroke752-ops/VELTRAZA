@@ -1,3 +1,4 @@
+import {roomDatabase} from '../server/room-store.js'
 import {exchange} from '../server/index.js'
 import {createClient} from '@libsql/client/web'
 import {readFileSync} from 'node:fs'
@@ -21,6 +22,7 @@ export function database(connection){
 export default {
   async fetch(request){
     const {TURSO_DATABASE_URL:url,TURSO_AUTH_TOKEN:authToken,STRADA_HOST_SHA256}=process.env
+    if(process.env.BLOB_READ_WRITE_TOKEN&&!url)return exchange(request,{DB:roomDatabase(),STRADA_HOST_SHA256})
     if(request.method!=='POST'||!url||!authToken||!STRADA_HOST_SHA256)return exchange(request,{})
     try{
       client??=createClient({url,authToken})

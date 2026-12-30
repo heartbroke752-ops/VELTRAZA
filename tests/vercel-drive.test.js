@@ -34,3 +34,30 @@ test('Vercel lobby accepts a formatted code and relays both seats through libSQL
   await b.leave()
   await assert.rejects(a.call('sync'),/closed/)
 })
+
+import {roomDatabase} from '../server/room-store.js'
+import {BlobPreconditionFailedError} from '@vercel/blob'
+test('Independent Vercel instances cannot double-book the guest seat',async()=>{
+  let current={}
+  const store={
+    async read(){return current},
+    async write(row,etag){
+      if(etag!==current.etag)throw new BlobPreconditionFailedError()
+      current={row,etag:randomKey()}
+    }
+  }
+  const host=randomKey(),room=sha('invite'),key=randomKey()
+  const call=async data=>exchange(new Request('https://game.example/api/drive',{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({room,key,seat:0,...data})
+  }),{DB:roomDatabase(store),STRADA_HOST_SHA256:sha('host/'+host)})
+  assert.equal((await call({op:'create',host,setup:{sector:0,sky:0,weather:0,car:1}})).status,200)
+  const guests=['1234','5678'].map(pin=>({op:'join',seat:1,key:randomKey(),pin}))
+  const claims=await Promise.all(guests.map(call))
+  assert.deepEqual(claims.map(c=>c.status).sort(),[200,403])
+  const guest=guests[claims.findIndex(c=>c.ok)]
+  assert.ok((await call({op:'admit',pin:guest.pin})).ok)
+  assert.ok((await call({...guest,op:'sync',frame:'moving'})).ok)
+  assert.equal((await (await call({op:'sync'})).json()).frame,'moving')
+  assert.ok((await call({op:'close'})).ok)
+  assert.equal(current.row,null)
+})
