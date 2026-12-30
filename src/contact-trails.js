@@ -94,6 +94,8 @@ const tracesFragment=/*glsl*/`
     gl_FragColor=vec4(.036,.039,.045,rubber.z*edge*(1.-channel)*(.76+grain*.415));
   }`
 
+// A motorcycle runs both tyres on its centre line.
+const bikeTracks={offset:-.034,front:-.72,rear:.72}
 // Two dynamic buffers are reused throughout the drive. New entries replace
 // old ones circularly. Upload only the part touched during this simulation step.
 class Pool {
@@ -199,7 +201,7 @@ export class ContactTrails{
     if(player){
       const amount=min(.89,(.087+.176*puddle)*wet*rolling+lock*(.76-wet*.314))
       const steering=rear?0:s.steer
-      const w=rear?.15:.128
+      const w=player&&s.riding?(rear?.095:.06):rear?.15:.128
       const dx=cos(h+steering)*w,dz=sin(h+steering)*w
       const reach=f.p.distanceToSquared(p)
       // Keep the start of a print until the hub has travelled far enough
@@ -241,17 +243,19 @@ export class ContactTrails{
   }
   update(s,car,cars){
     const t=s.time
-    if(t<this.previousTime||t-this.previousTime>1.3||this.id!==s.carId||abs(s.d-this.lastD)>39)this.reset()
+    if(t<this.previousTime||t-this.previousTime>1.3||this.id!==(s.riding?3:s.carId)||abs(s.d-this.lastD)>39)this.reset()
     const dt=this.previousTime<0?0:clamp(t-this.previousTime,0,.117)
     this.u.seconds.value=t
     this.previousTime=t
     this.lastD=s.d
-    this.id=s.carId
+    this.id=s.riding?3:s.carId
     const driving=abs(s.vel)>1.11||abs(s.sideVel)>1
     if(!driving)for(const f of this.prints)f.valid=false
     if(dt>0){
       if(driving){
-        for(let i=0;i<4;i++)this.wheel(s,car.data,t,dt,this.prints[i],(i&1)?1:-1,i<2,true,0)
+        if(s.riding){
+          for(let i=0;i<2;i++)this.wheel(s,bikeTracks,t,dt,this.prints[i],1,i===0,true,0)
+        }else for(let i=0;i<4;i++)this.wheel(s,car.data,t,dt,this.prints[i],(i&1)?1:-1,i<2,true,0)
       }
       for(const [a,mesh] of cars){
         if(abs(a.speed)<3||abs(a.d-s.d)>85)continue

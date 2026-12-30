@@ -64,7 +64,8 @@ vec3 localLight(vec3 w,vec3 p,vec3 axis,float brake,float lamps,float grain,vec4
   float flanks=(1.-smoothstep(.79,1.321,belt.x))*(1.-smoothstep(1.563,2.445,belt.y));
   ao*=1.-.507*(1.-under)*(1.-rainCloud)*max(roof,flanks);
   q=wide;d=d0;
-  float rr=d-.724+grain*.08;
+  // One lamp on the centre line for a motorcycle, a pair for a car.
+  float rr=d-(size.x<.9?0.:.724)+grain*.08;
   float fall=exp(-abs(q.y+2.25)*1.46);
   float streak=exp(-abs(q.y+2.644)*.596-rr*rr*23.42);
   vec3 tail=vec3(1.,.049,.021)*(fall*exp(-rr*rr*4.)+.39*streak)*(.187+.591*brake);
