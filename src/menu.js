@@ -1,3 +1,4 @@
+import {atlasMarkup,bindAtlas,project} from './atlas.js'
 import {milan} from './city-route.js'
 import {groups,preferenceRows,touchLabels,adjustVolume,lockReason} from './settings.js'
 import {qualityNames} from './fidelity.js'
@@ -89,7 +90,7 @@ export class Menu {
     this.app.invalidate()
   }
   show(page,select=0){
-    if(page==='route'&&this.page!=='route')this.mark=null
+    if(page==='route'&&this.page!=='route'){this.mark=null;this.atlasView=null}
     this.app.clearInput()
     this.app.audio.paused(true)
     this.gesture.clear()
@@ -125,6 +126,7 @@ export class Menu {
     else this.close()
   }
   close(){
+    this.atlas?.dispose();this.atlas=null
     this.page=''
     this.history=[]
     this.root.hidden=true
@@ -135,6 +137,7 @@ export class Menu {
     this.app.invalidate()
   }
   build(){
+    this.atlas?.dispose();this.atlas=null
     const {state:s,prefs:p}=this.app
     const event=s.racing||s.competing
     const labelsMap={lobby:'Private drive',duoFinish:milan?'Darsena':'Starpoint Lighthouse',exitPair:'End drive?',pause:'Pause',race:'Road race',standings:'Standings',endRace:'Leave race',settings:'Settings',garage:'Garage',workshop:'Design',controls:'Controls',route:'Map',lookouts:'Scenic starts',viewpoint:'Travel',trial:'Time trial',finish:'Finish',splits:'Sector times',restart:'Restart',endTrial:'Leave trial',travel:'Travel',bookmark:'Continue'}
@@ -215,6 +218,14 @@ export class Menu {
         designOptions.map((choices,i)=>adjust('order-'+i,['Livery','Finish','Wheels'][i],choices[order[i]])).join('')+
         row('factory','Restore original','restart')+'</div>'
       footer=hints(['decrease','Prev','←'],['increase','Next','→'],['front','Rotate','C'],['back','Done','Esc'])
+    }
+    if(this.page==='route'&&milan){
+      this.root.classList.add('atlas')
+      this.root.innerHTML=atlasMarkup(this,bookmark,event)
+      this.atlas=bindAtlas(this,$('routeMap'))
+      this.items=Array.from(this.root.querySelectorAll('footer button'))
+      this.highlight(0,false,false)
+      return
     }
     if(this.page==='route'){
       body='<div class="stack"><div class="kicker">'+(milan?'Milano':'Eagle Summit')+' &nbsp; / &nbsp; '+km(24)+'</div><canvas id="routeMap" width="'+MAP_W+'" height="'+MAP_H+'" aria-label="Route map. Tap the road to mark a destination."></canvas>'+
@@ -314,6 +325,7 @@ export class Menu {
       (away<0?'behind you':'ahead')
   }
   paintMap(){
+    if(this.atlas)return this.atlas.paint()
     const s=this.app.state,canvas=$('routeMap')
     drawWorldMap(canvas.getContext('2d'),s.d,s.racing||s.competing?null:this.markAt(),
       this.app.prefs.imperial?'14.9 mi':'24.0 km',s.l)
@@ -362,6 +374,8 @@ export class Menu {
     }else this.highlight(this.index+step)
   }
   key(code){
+    if(this.atlas&&code==='KeyM'){this.act('back');return}
+    if(this.atlas&&['Equal','Minus'].includes(code))this.atlas.zoom(code==='Equal'?1.4:1/1.4)
     if(this.page==='settings'&&(code==='KeyQ'||code==='KeyE')){
       this.act('tab-'+((this.group+groups.length+(code==='KeyQ'?-1:1))%groups.length))
       return
@@ -418,7 +432,9 @@ export class Menu {
         this.orbit.azimuth+=right?.139:-.139;limitView(this.orbit);app.invalidate()
       }else if(this.page==='lobby'&&['duo-car','duo-sector'].includes(this.items[this.index]?.dataset.action))this.act('select',right?1:-1)
       else if(this.page==='route'&&!(s.racing||s.competing)){
-        this.mark=clampMark((this.markAt()??s.d)+(right?MARK_STEP:-MARK_STEP));this.placed()
+        this.mark=clampMark((this.markAt()??s.d)+(right?MARK_STEP:-MARK_STEP))
+        if(this.atlas)this.atlasView.center=project(this.mark)
+        this.placed()
       }
       else if(this.page==='settings'||this.page==='workshop'&&this.items[this.index]?.dataset.action!=='factory')this.act('select',right?1:-1)
       else if(this.page==='trial')this.act('set-rival',right?1:-1)

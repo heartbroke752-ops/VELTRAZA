@@ -1,0 +1,26 @@
+#overlay#overlay.atlas{background:radial-gradient(ellipse,#10171cef 48%,#10171c52);backdrop-filter:blur(5px);font:600 14px Arial,sans-serif;--gap:clamp(12px,2vw,32px)}
+#overlay#overlay.atlas:before,#overlay#overlay.atlas:after{display:none}
+#overlay.atlas #routeMap{position:absolute;inset:0;width:100%;height:100%;border:none;margin:0;touch-action:none;cursor:grab;background:radial-gradient(ellipse,#1d272dec 38%,#10192070 88%,transparent);mask-image:radial-gradient(ellipse 73% 78%,black 55%,#0002)}
+#overlay.atlas #routeMap:active{cursor:grabbing}
+.atlas :is(header,aside,section,footer,nav){position:absolute;display:flex;align-items:center;gap:8px}
+.atlas :is(header,button,summary,nav,footer,section){background:#0a1018b8;border:1px solid #ffffff38;backdrop-filter:blur(14px);border-radius:10px;box-shadow:0 5px 22px #0002}
+.atlas header{top:var(--gap);left:var(--gap);padding:10px 16px;gap:14px}
+.atlas header b{font:italic 800 24px var(--race);letter-spacing:2px;color:#ffd439}
+.atlas header span{border-left:1px solid #ffffff48;padding-left:14px}
+.atlas aside{right:var(--gap);top:var(--gap);z-index:2}
+.atlas button,.atlas summary{display:block;cursor:pointer;list-style:none;padding:12px 15px}
+.atlas summary:after{content:' ⌄';color:#ffcf23}
+.atlas nav{top:50px;right:0;width:194px;padding:6px;flex-direction:column;gap:1px;max-height:65vh;overflow:auto;touch-action:pan-y}
+.atlas nav button,.atlas section button{border:0;background:transparent;width:100%;text-align:left;box-shadow:none}
+.atlas section{right:var(--gap);bottom:90px;flex-direction:column;padding:3px;gap:0}
+.atlas section button{text-align:center;padding:6px;width:40px;font-size:22px}
+.atlas footer{bottom:var(--gap);left:50%;transform:translateX(-50%);padding:8px;white-space:nowrap}
+.atlas footer span{padding:6px 10px;color:#e1e9ee;font-size:13px}
+.atlas :is(button,summary):hover,.atlas button.selected,.atlas [data-action=mapGo]{color:#111;background:#ffd438}
+@media(max-width:610px){
+ .atlas header span{display:none}
+ .atlas footer{flex-wrap:wrap;justify-content:center;width:max-content;max-width:95%}
+ .atlas footer span{text-align:center;width:100%;padding:2px;font-size:12px}
+ .atlas button,.atlas summary{padding:10px;font-size:13px}
+ .atlas section{bottom:112px}
+}

@@ -76,3 +76,10 @@ test('main game URL starts in Milan and the mountain link opens Silverlake',asyn
     assert.equal((await import('../src/city-route.js?mountain')).milan,false)
   }finally{globalThis.location=before}
 })
+
+test('continuous Milan map projects every avenue onto the correct route distance',async()=>{
+  const {project,nearest}=await import('../src/atlas.js')
+  for(let d=0;d<LENGTH-120;d+=137){
+    for(const l of [-96,0,96])assert.ok(Math.abs(nearest(...project(d,l))-d)<=4)
+  }
+})
