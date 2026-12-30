@@ -48,7 +48,7 @@ export class MotorSynth{
     const pole=hz=>1-Math.exp(-2*Math.PI*hz/sampleRate)
     this.pDC=pole(25)
     this.pBlend=pole(8.1)
-    this.pGlass=[pole(916),pole(1132),pole(1240)]
+    this.pGlass=[pole(916),pole(1132),pole(1240),pole(1400)]
     const k=Math.tan(Math.PI*Math.min(.39,7810/sampleRate))
     const norm=1/(1+k/.674+k*k)
     this.lp0=k*k*norm

@@ -101,8 +101,6 @@ export class Strada {
     this.journey.begin(this.state)
     this.state.bike=this.prefs.bike
     if(this.prefs.bike){
-      if(this.prefs.camera===4)this.prefs.camera=0
-      game.camIndex=this.prefs.camera
       await game.loadBike().catch(e=>console.warn(e))
     }
     report(.55,'Preparing the light')
@@ -255,9 +253,7 @@ export class Strada {
     s.weather=g.rig.weather=light.weather
     climate(s,light.weather,s.d)
     g.rig.style=style
-    // There is no cabin to sit in on two wheels.
     s.bike=p.bike
-    if(s.riding&&p.camera===4)p.camera=0
     g.camIndex=p.camera;g.motion=p.motion
     if(s.pair||!p.cinematic||this.reducedMotion.matches)s.incident=null
     g.cockpit.imperial=!!p.imperial
@@ -271,7 +267,8 @@ export class Strada {
     s.updateTraffic(0)
     this.trial.show(s,p.rival)
     this.audio.apply()
-    this.hud.updatePrefs(p)
+    // The bike has no dashboard, so its dials stay on screen in every view.
+    this.hud.updatePrefs(s.riding&&p.camera===4?{...p,camera:3}:p)
     this.hud.nextMap=0
     this.save()
     this.invalidate()
@@ -349,7 +346,7 @@ export class Strada {
     }
     if(name==='camera'){
       if(s.wrecked&&s.incident){s.incident=null;this.invalidate();return}
-      p.camera=(p.camera+1)%(s.riding?4:5)
+      p.camera=(p.camera+1)%5
       this.applyPrefs()
     }
     if(name==='next'){
@@ -369,8 +366,11 @@ export class Strada {
       hud.expire(Infinity)
       if(data.critical)s.incident=captureImpact(s,data,!s.pair&&this.prefs.cinematic&&!this.reducedMotion.matches)
       this.input.feedback.impact(data)
-      g.crashes.impact(data)
-      g.cockpit.impact?.(data)
+      // Car panels and glass have nothing to break on a motorcycle.
+      if(!s.riding){
+        g.crashes.impact(data)
+        g.cockpit.impact?.(data)
+      }
       if(data.penalty>0)hud.toast('Impact   +'+data.penalty+' s',1.45)
     }
     if(type==='recover'){

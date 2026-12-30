@@ -143,7 +143,8 @@ export class SonicState{
     const back=s.gear<0
     const fraction=s.shiftLength>0?s.shift/s.shiftLength:0
     const cfg=setup[s.carId]
-    p[0]=clamp(s.rpm,600,cfg.redline+200)
+    // The bike's engine turns much faster than the drivetrain that moves it.
+    p[0]=s.riding?clamp(s.rpm*1.6,1300,13800):clamp(s.rpm,600,cfg.redline+200)
     p[1]=back?(s.reverseHold>.39?s.brake:0):s.throttle
     p[2]=s.driveLoad
     p[3]=speed
@@ -185,7 +186,7 @@ export class SonicState{
     }
     const film=min(1.07,speed*1.7)
     p[20]=spray*film
-    p[29]=s.carId
+    p[29]=s.riding?3:s.carId
     p[30]=bias*film
     p[31]=planted?w[1].load+w[3].load-w[0].load-w[2].load:clamp(-s.ay*.054,-.67,.67)
     p[32]=clamp(abs(s.heaveRate)*2.1+abs(s.rollRate)*.24+abs(s.pitchRate)*.33+abs(1-s.normalG)*.67,0,1)

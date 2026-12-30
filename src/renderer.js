@@ -461,14 +461,20 @@ export class Renderer {
     this.incident=!!cutaway
     if(cutaway)orbit=cutaway
     const seated=orbit?.seat?orbit:null
-    const driving=!!seated||this.camIndex===4&&!orbit&&!this.look.rear
-    cam.near=driving?.077:.222
+    const riding=!!(s.riding&&this.bike)
+    // On the bike the cockpit view is the rider's own eyes.
+    const firstPerson=riding&&this.camIndex===4&&!orbit&&!this.look.rear
+    const driving=!riding&&(!!seated||this.camIndex===4&&!orbit&&!this.look.rear)
+    cam.near=driving||firstPerson?.077:.222
     const g=grade(d)
     const a=heading(d)
     const speed=smooth(2,70,Math.abs(vel))
     const relAspect=clamp(1.57/aspect,1,2.4)
     if(cam.view?.enabled)cam.clearViewOffset()
-    if(orbit&&!seated){
+    if(firstPerson){
+      this.bike.eye(cam,glance?this.look.angle:0)
+      cam.fov=68+(relAspect-1)*10+speed*6
+    }else if(orbit&&!seated){
       orbitCamera(cam,s,this.car.position,orbit)
     }else if(glance&&!driving){
       this.look.position(cam,s,this.car.position,this.camIndex)
@@ -491,8 +497,10 @@ export class Renderer {
     this.u.eyePos.value.copy(cam.position)
     this.car.visible=!driving&&(!!orbit||glance||this.camIndex<3)
     this.cockpit.root.visible=driving
-    const riding=!!(s.riding&&this.bike)
-    if(this.bike)this.bike.visible=riding&&this.car.visible
+    if(this.bike){
+      this.bike.visible=riding&&(this.car.visible||firstPerson)
+      this.bike.seat(firstPerson)
+    }
     if(riding)this.car.visible=false
     this.u.shadowSize?.value.set(riding?.34:1,riding?.55:1)
     if(this.reflector)this.reflector.visible=!riding

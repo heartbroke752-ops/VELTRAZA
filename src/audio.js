@@ -300,7 +300,7 @@ export class AudioDirector{
     move(this.fx.gain,(this.pause?0:1.04)*p.sfx,t,.027)
     move(this.score.gain,p.music*(this.pause?.543:.492),t,.183)
     move(this.menu.gain,p.sfx*.691,t,.025)
-    this.perspective(this.cutaway?1:p.camera)
+    this.perspective(this.cutaway?1:this.riding&&p.camera===4?3:p.camera)
     if(p.muted||!p.sfx)this.cues.clear(true)
     this.syncMotor()
     this.musicPlay()
@@ -375,7 +375,9 @@ export class AudioDirector{
     // The free-drive wreck shot leaves the cabin. Restore the selected
     // microphone as soon as the shot ends or the driver cancels it.
     this.cutaway=!!(s.wrecked&&s.incident&&!s.racing&&!s.competing)
-    const camera=this.cutaway?1:this.prefs.camera
+    // A rider has no cabin around them.
+    this.riding=!!s.riding
+    const camera=this.cutaway?1:s.riding&&this.prefs.camera===4?3:this.prefs.camera
     if(!this.ac){
       // The glass can already be moving before the first audio gesture.
       state.weather(s,camera)

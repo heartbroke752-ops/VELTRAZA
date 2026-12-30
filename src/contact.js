@@ -9,19 +9,24 @@ export const WRECK_DELTA_V=15
 // Chamfered corner envelopes project the coachwork, with mirrors excluded.
 // The solver uses (north,east) in metres and kg. A body's local frame uses
 // (forward,right). At the renderer boundary only, convert to (x, y, z).
-const hulls=setup.map((cfg,i)=>{
-  const w=lineup[i].edge-.011,n=cfg.nose-.028,b=cfg.tail-.018
-  const shoulder=i===0 ? .178:i===1 ? .137:.091
+// A fourth envelope, after the three cars, for the motorcycle and rider.
+const BIKE=3
+const bodies=[...lineup,{edge:.4,weight:600}]
+const mounts=[...setup,{nose:1.07,tail:1.04,height:.62,inertia:.62}]
+const bodyOf=s=>s.riding?BIKE:s.carId
+const hulls=mounts.map((cfg,i)=>{
+  const w=bodies[i].edge-.011,n=cfg.nose-.028,b=cfg.tail-.018
+  const shoulder=i===0 ? .178:i===1 ? .137:i===BIKE ? .2:.091
   return [[n,-w+shoulder],[n,w-shoulder],[n-.298,w],[-b+.232,w],[-b,w-shoulder],[-b,-w+shoulder],[-b+.232,-w],[n-.298,-w]]
 })
 
 function proxy(s,isPlayer){
   const pos=roadPoint(s.d,s.l)
-  const id=isPlayer?s.carId:s.id
+  const id=isPlayer?bodyOf(s):s.id
   const angle=heading(s.d)+s.yaw+(!isPlayer&&s.sign<0?PI:0)
   const c=cos(angle),r=sin(angle),u=isPlayer?s.vel:s.speed,v=s.sideVel
-  const mass=lineup[id].weight
-  return {s,id,isPlayer,x:-pos.z,y:pos.x,c,r,im:1/mass,ii:1/(mass*setup[id].inertia),
+  const mass=bodies[id].weight
+  return {s,id,isPlayer,x:-pos.z,y:pos.x,c,r,im:1/mass,ii:1/(mass*mounts[id].inertia),
     vx:c*u-r*v,vy:r*u+c*v,omega:s.rot}
 }
 function move(a,x,y){
@@ -83,7 +88,7 @@ function local(a,x,y,nx,ny){
 // Each blow consumes a fraction of the remaining integrity.
 export function mechanicalDamage(s,id,point,dv){
   if(dv<=1.35)return
-  const [x,,z]=point,edge=lineup[id].edge
+  const [x,,z]=point,edge=bodies[id].edge
   const corner=smooth(.29,.91,abs(x)/edge)
   const severity=smooth(1.35,13.4,dv)
   const tyres=s.tyreDamage??=[0,0,0,0]
@@ -127,8 +132,8 @@ function apply(a,x,y,jx,jy){
   else s.speed+=u
   s.sideVel+=v
   const lateral=-a.r*x+a.c*y,fore=a.c*x+a.r*y
-  const cfg=setup[a.id]
-  const side=clamp(lateral/lineup[a.id].edge,-1,1)
+  const cfg=mounts[a.id]
+  const side=clamp(lateral/bodies[a.id].edge,-1,1)
   const end=clamp(fore/(fore<0?cfg.tail:cfg.nose),-1,1)
   const roll=(v*.123-abs(u)*side*.038)*(cfg.height/.465)
   const pitch=(u*.061-abs(v)*end*.037)*(cfg.height/.465)
@@ -249,7 +254,7 @@ export function receiveReaction(s,t,hit){
   s.notifyContact({
     force:clamp(.065+deltaV/12.3,.065,1),side,traffic:true,point:[x,.549,z],normal:[nx,0,nz],
     speed,deltaV,energyJ,normalImpulse,tangentImpulse,slipSpeed,closing,scrape,other:t,
-    otherPoint:[ox,.549,oz],otherNormal:[onx,0,onz],otherDeltaV:deltaV*lineup[s.carId].weight/lineup[t.id].weight,
+    otherPoint:[ox,.549,oz],otherNormal:[onx,0,onz],otherDeltaV:deltaV*bodies[bodyOf(s)].weight/bodies[t.id].weight,
     critical:deltaV>=WRECK_DELTA_V&&!s.wrecked
   })
 }
@@ -271,10 +276,10 @@ export function barrierContact(s,isPlayer=true,rails=s.rails){
   const side=s.l<0?-1:1
   if(abs(s.l)<1.747)return
   const width=roadWidth(s.d,side,rails)
-  const id=isPlayer?s.carId:s.id
+  const id=isPlayer?bodyOf(s):s.id
   const v=s.yaw+(!isPlayer&&s.sign<0?PI:0),c=cos(v),r=sin(v)
-  const upright=lineup[id].edge*abs(c)
-  if(abs(s.l)+upright+2.42*abs(r)+.071<min(PAVE+.057,width))return
+  const upright=bodies[id].edge*abs(c)
+  if(abs(s.l)+upright+(id===BIKE?1.12:2.42)*abs(r)+.071<min(PAVE+.057,width))return
   // Arc curvature makes the rail stand closer to the front and rear
   // corners on the outside of a bend. Test each chamfer against that arc.
   const k=curve(s.d),scale=1/max(.8,1-k*s.l),arc=k*scale

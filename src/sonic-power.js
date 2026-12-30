@@ -29,7 +29,15 @@ export function powerBank(rate){
       teeth:[13,18,23,28,32],outlet:251,mount:106,
       runner:[-.193,.294,.166,-.235,.065,.247],
       ducts:[2.207,3.785,6.472],modes:[92,156,262,407,637,997,1880],
-      chamber:142,throat:557,flap:2810}
+      chamber:142,throat:557,flap:2810},
+    // The motorcycle: an evenly firing supercharged four that revs high.
+    {name:'H2',rpm:14000,scale:.56,lag:5.2,turbo:.92,
+      spacing:[1,1,1,1],gain:[1.052,.952,1.021,.975],
+      mountArm:[.62,-.41,.44,-.65],height:.52,mix:.82,rock:.22,torque:.74,
+      teeth:[23,27,31,35,39,43],outlet:688,mount:204,
+      runner:[.031,-.042,.018,-.007],
+      ducts:[1.02,1.79,3.12],modes:[196,338,524,861,1290,2240,3650],
+      chamber:298,throat:1480,flap:6200}
   ]
   function tune(y,energy){
     let dc=0

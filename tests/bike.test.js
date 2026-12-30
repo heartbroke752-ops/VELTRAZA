@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {Drive,TICK} from '../src/drive.js'
 import {bikeSpec} from '../src/bike.js'
+import {vehicleContact} from '../src/contact.js'
 
 test('The bike drives with its own figures, and only in free driving',()=>{
   const s=new Drive()
@@ -22,4 +23,19 @@ test('The converted model is complete and every texture is present',async()=>{
   assert.equal(4+size+head.parts.reduce((n,p)=>n+p.n*32+p.i*4,0),buf.length)
   for(const group of ['body','front','rear'])assert.ok(head.parts.some(p=>p.group===group))
   for(const {tex} of head.parts)if(tex)await readFile(new URL('../public/models/'+tex,import.meta.url))
+})
+
+test('Traffic meets the bike as a narrow body',()=>{
+  const gap=riding=>{
+    const s=new Drive()
+    s.bike=riding
+    s.reset(1000)
+    const car=s.traffic[0]
+    s.traffic=[car]
+    Object.assign(car,{d:s.d,l:s.l+1.55,speed:0,cruise:0,sideVel:0,yaw:0,rot:0,sign:1,ride:null})
+    vehicleContact(s,car)
+    return Math.abs(car.l-s.l)
+  }
+  assert.ok(gap(true)<1.6,'the bike passes where a car would touch')
+  assert.ok(gap(false)>1.6)
 })
