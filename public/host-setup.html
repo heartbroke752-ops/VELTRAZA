@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'">
+<title>VELTRAZA • Private drive setup</title>
+<style>
+body{max-width:38rem;margin:10vh auto;padding:1.5rem;background:#101920;color:#eef4fb;font:18px/1.55 system-ui}
+h1{line-height:1.15}strong,a{color:#ffcf70}input,button{box-sizing:border-box;width:100%;padding:1rem;font:inherit;border-radius:.5rem;border:none}
+button{background:#ffcf70;cursor:pointer;font-weight:700}input{font:16px monospace}
+</style>
+<strong>VELTRAZA / OWNER SETUP</strong>
+<h1>Host a private drive</h1>
+<p>Only the Vercel project owner can activate a pass. If you already have one, keep using your saved host link. Generating a new one here does not change the server.</p>
+<button id="generate">Generate a private link on this device</button>
+<section hidden>
+<p>1. Bookmark this <a id="host">private host link</a>. Keep it secret. It disappears from this page on reload.</p>
+<label>2. Copy this entire value into the Vercel production variable <strong>STRADA_HOST_SHA256</strong>.</label>
+<input readonly aria-label="Host pass digest">
+<p>3. Set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN in Vercel and redeploy. Open the bookmarked link and select Create invitation. Share only the invitation code with your friend.</p>
+</section>
+<script src="/host-setup.js"></script>
+</html>
