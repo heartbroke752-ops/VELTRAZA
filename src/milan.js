@@ -2,12 +2,12 @@ import * as T from 'three'
 import {common} from './light.js'
 import {Batch} from './road.js'
 import {CHUNK,roadPoint,heading,random,stageAt} from './route.js'
-import {foliage,facades} from './milan-detail.js'
+import {facades} from './milan-detail.js'
 import {sights,avenue,junction} from './city-route.js'
 
 // The block shares materials and textures across all visible streets.
 export function cityMaterial(uniforms){
-  return new T.ShaderMaterial({uniforms:{...uniforms,leafAtlas:{value:foliage()},wallAtlas:{value:facades()}},side:T.DoubleSide,
+  return new T.ShaderMaterial({uniforms:{...uniforms,wallAtlas:{value:facades()}},side:T.DoubleSide,
     vertexShader:`
     attribute vec3 tone;
     varying vec3 P,N,C;
@@ -17,7 +17,7 @@ export function cityMaterial(uniforms){
       gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
     }`,
     fragmentShader:common+`
-    uniform sampler2D leafAtlas,wallAtlas;
+    uniform sampler2D wallAtlas;
     varying vec3 P,N,C;
     varying vec2 detail;
     void main(){
@@ -26,12 +26,6 @@ export function cityMaterial(uniforms){
       float y=P.y-3.,kind=detail.x;
       float x=dot(vec2(-n.z,n.x),P.xz);
       float glow=0.;
-      if(kind>9.){
-        vec4 leaf=texture2D(leafAtlas,vec2(kind-10.,detail.y));
-        if(leaf.a<.36)discard;
-        c*=leaf.rgb*1.35;
-        n=normalize(vec3(n.x*.42,.88,n.z*.42));
-      }
       if(kind>.5&&kind<2.5&&abs(n.y)<.2){
         vec2 grid=vec2(x/3.1,(y-.18)/3.45);
         vec2 f=abs(fract(grid)-.5);
@@ -69,7 +63,6 @@ export function cityMaterial(uniforms){
         c+=mist*.22;
       }
       float sh=surfaceLight(P,n);
-      if(kind>9.)sh=.42+.58*sh;
       float noise=hash21(floor(P.xz*7.+P.y*13.));
       vec3 lit=c*(ambientLight(n,P)+keyLight*max(0.,dot(n,sun))*sh);
       lit*=.92+.1*noise;
@@ -106,20 +99,11 @@ export function cityBlock(start,material){
       }
     }
     function tree(x,y,z,k){
-      const trunk=[.15,.096,.056]
-      ring(x,y,z,.225*k,3.9*k,.079*k,trunk,7)
-      const tint=[.32+rng()*.22,.46+rng()*.34,.19+rng()*.16]
-      // Intersecting leaf clusters have volume when seen from a side street.
-      const phase=rng()*tau
-      for(let i=0;i<4;i++){
-        const angle=phase+i*2.4,w=(2.5+rng()*.85)*k
-        const dx=Math.cos(angle),dz=Math.sin(angle)
-        const h=(i===3?7.9:6.3+rng())*k
-        const v=(u,v)=>p(x+(u-.5)*w*2*dx-.61*k*dz,y+1.83*k+v*(h-1.83*k),z+(u-.5)*w*2*dz+.61*k*dx)
-        const first=b.vertex(v(0,0),10,0,tint)
-        b.vertex(v(1,0),11,0,tint);b.vertex(v(1,1),11,1,tint);b.vertex(v(0,1),10,1,tint)
-        b.quad(first,first+1,first+2,first+3)
-      }
+      box(x,y,z,.29*k,4*k,.29*k,shade)
+      const tint=[.07+rng()*.09,.18+rng()*.18,.035+rng()*.05]
+      ring(x,y+2.1*k,z,.64*k,1.8*k,2.14*k,tint,7)
+      ring(x,y+3.9*k,z,2.14*k,1.65*k,1.47*k,tint,7)
+      ring(x,y+5.55*k,z,1.47*k,.78*k,0,tint,7)
     }
     function arch(x,y,z,r,w,color){
       for(let i=0;i<14;i++){

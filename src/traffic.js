@@ -1,3 +1,5 @@
+import {milan} from './city-route.js'
+import {updateCity,nextStop,limitAt} from './city-traffic.js'
 import {variantAt,localTint} from './fleet.js'
 import {resetRace,stepRace} from './race.js'
 import {paint} from './motor.js'
@@ -39,6 +41,7 @@ function stream(s,start){
 }
 export function resetTraffic(s,start){
   s.race=null
+  s.cityStream=false
   if(s.competing)resetRace(s)
   else if(s.pair){s.traffic=[];s.streaming=false}
   else stream(s,start)
@@ -173,6 +176,13 @@ function passCandidate(s,blocked,grip){
   return leader
 }
 function cruisePlan(s){
+  if(milan){
+    const j=nextStop(s.d,1)
+    let target=j==null?12:min(12,limitAt(j,s.time,false,j-s.d-12,s.vel))
+    for(const t of s.nearby)if(abs(t.l-2)<2.7&&t.d>s.d)target=min(target,follow(t.d-s.d,s.vel,t.speed*cos(t.yaw)*t.sign))
+    s.cruiseTarget=target
+    return
+  }
   let target=ranges(s.d,towns,55)?18.9:33.92
   const limit=8.36*s.car.grip
   target=speedForRoute(s.d,1,7,143,limit,target)
@@ -274,9 +284,11 @@ export function updateTraffic(s,dt){
       s.traffic.length=0
     }
     s.passing=null
+    s.cityStream=false
     s.streaming=false
     return
   }
+  if(milan)return updateCity(s,dt,createCar)
   if(s.streaming===false)stream(s,s.d)
   s.streaming=true
   if(dt===0||s.time>=s.nextTrafficPlan){

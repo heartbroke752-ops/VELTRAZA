@@ -1,3 +1,4 @@
+import {StreetLife} from './street-life.js'
 import * as city from './milan.js'
 import {loadBike} from './bike.js'
 import * as T from 'three'
@@ -157,6 +158,7 @@ export class Renderer {
     if(milan){
       const [cockpit,lampGlass]=await Promise.all([loadCockpit(this.u),loadLampGlass(this.u)])
       this.city=city.cityBlock
+      this.streetLife=new StreetLife(this.scene)
       this.cockpit=cockpit
       this.lampGlass=lampGlass
       this.scene.add(cockpit.root,lampGlass.root)
@@ -419,7 +421,7 @@ export class Renderer {
   updateTraffic(s,orbit,shutter=false){
     const cars=this.trafficPool,lights=this.u.cars.value,axes=this.u.axes.value
     const list=s.nearby??[]
-    const back=this.look.enabled||this.incident||this.turned?278:this.camIndex===4?146:26
+    const back=milan||this.look.enabled||this.incident||this.turned?278:this.camIndex===4?146:26
     const visible=t=>t.active&&Math.abs(t.d-s.d)<278&&(t.d>s.d-back||orbit)
     for(const [t,car] of cars)if(!visible(t)||!list.includes(t)){
       if(car.data.lite)this.standby[car.data.variant??t.id].push(car)
@@ -643,6 +645,7 @@ export class Renderer {
     this.positionCamera(s,orbit)
     this.lens.set(this.camera,this.car,orbit,this.cockpit)
     this.updateTraffic(s,orbit,shutter)
+    this.streetLife?.update(s)
     this.rival.update(s,orbit,this.look.rear)
     this.precipitation.update(s,this.camera,this.mainTarget.height)
     this.leaves.update(s,this.camera.position)
