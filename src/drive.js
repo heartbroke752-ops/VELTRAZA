@@ -1,3 +1,5 @@
+import {exploring,avenueAt} from './city-route.js'
+import {cityContact} from './city-contact.js'
 import {climate} from './climate.js'
 import {stepCoat} from './patina.js'
 import {RailHistory} from './rails.js'
@@ -101,7 +103,7 @@ export class Drive {
     // the forward lane and clear both wrecks and following traffic.
     // A driver heading back stays facing that way, in that side's lane.
     const back=!this.racing&&!this.competing&&Math.cos(this.yaw)<0
-    const l=(this.pair?.host?-1.786:1.786)*(back?-1:1)
+    const l=(exploring(this)?avenueAt(this.l):0)+(this.pair?.host?-1.786:1.786)*(back?-1:1)
     let d=this.d
     for(let i=0;i<21;i++){
       const occupied=this.nearby.some(t=>{
@@ -131,6 +133,7 @@ export class Drive {
   toggleCruise(){
     if(this.racing||this.competing||this.finished||this.wrecked)return false
     // Cruise control only knows the way out.
+    if(!this.autopilot&&exploring(this)&&abs(this.l)>4.5)return false
     if(!this.autopilot&&Math.cos(this.yaw)<.8)return false
     this.autopilot=!this.autopilot
     this.passing=null
@@ -253,7 +256,8 @@ export class Drive {
         if(abs(other.d-this.d)>5.49)break
         if(!other.finished&&(!other.remote||this.pair?.solid))vehicleContact(this,other)
       }
-      barrierContact(this)
+      if(exploring(this))cityContact(this)
+      else barrierContact(this)
       this.lat=this.vel*sin(this.yaw)+this.sideVel*cos(this.yaw)
       suspension(this,h)
       if(this.competing){
@@ -263,7 +267,7 @@ export class Drive {
     }
     if(this.weather!=null)climate(this,this.weather,this.d)
     stepCoat(this,dt)
-    if(this.destination!=null&&this.mode==='drive'&&abs(this.d-this.destination)<30){
+    if(this.destination!=null&&this.mode==='drive'&&Math.hypot(this.d-this.destination,this.l)<30){
       this.destination=null
       this.event('arrive')
     }

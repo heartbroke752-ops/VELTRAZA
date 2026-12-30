@@ -1,3 +1,4 @@
+import {milan} from './city-route.js'
 import * as T from 'three'
 import {highland} from './crinale.js'
 import {alpineSurface} from './alpine.js'
@@ -156,6 +157,14 @@ void main(){
   float edge=1.-smoothstep(.049-fw*.52,.06+fw*.54,abs(x-3.937));
   float stripe=1.-smoothstep(.05-fw*.45,.062+fw*.57,x);
   float lines=max(edge,stripe*broken);
+  ${milan?`
+  float crossing=abs(mod(d+40.,160.)-80.);
+  if(d<0.||d>23960.)crossing=80.;
+  if(d<25000.){
+    lines*=smoothstep(6.,6.2,crossing);
+    if(crossing>7.&&crossing<9.4&&lane<3.7)
+      lines=max(lines,(1.-smoothstep(.2,.25+fw,abs(mod(coord.x+.4,.8)-.4)))*.85);
+  }`:''}
   lines*=smoothstep(-.44,-.16,fine+.41*large-top.a*.57);
   base=mix(base,vec3(.812,.79,.719)+grain*.29,lines*.83);
   // Depth and footprint of the deck combs are tied to the same bay

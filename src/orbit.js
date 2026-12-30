@@ -1,3 +1,4 @@
+import {milan} from './city-route.js'
 import {Vector3} from 'three'
 import {limitView} from './photo-views.js'
 import {roadPoint,ranges,tunnels,smooth,clamp} from './route.js'
@@ -10,12 +11,12 @@ export function orbitCamera(cam,s,carPosition,orbit){
   const {d,l}=s,aspect=cam.aspect
   const a=orbit.azimuth*(orbit.garage&&l<0?-1:1)
   const cross=sin(a),reach=orbit.radius*cos(orbit.pitch)
-  const available=max(.182,(orbit.finish?7.2:4.023)+l*Math.sign(cross))
+  const available=milan?8:max(.182,(orbit.finish?7.2:4.023)+l*Math.sign(cross))
   const length=min(reach,available/max(.001,abs(cross)))
   const lift=orbit.radius*sin(orbit.pitch)
   const above=sqrt(max(0,3.8*3.8-length*length))
   const station=d-length*cos(a),offset=l-length*cross
-  const roof=ranges(station,tunnels,14)?4.69:9.25
+  const roof=!milan&&ranges(station,tunnels,14)?4.69:9.25
   let height=.61+max(lift,above)
   if(s.nearby)for(const t of s.nearby){
     const dx=t.l-offset,dz=t.d-station

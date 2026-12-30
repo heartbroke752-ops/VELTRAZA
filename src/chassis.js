@@ -1,3 +1,4 @@
+import {milan} from './city-route.js'
 import {lineup} from './motor.js'
 import {resetRide,sampleRide} from './ride.js'
 import {stepAero,stepBrakes} from './thermals.js'
@@ -177,7 +178,7 @@ export function stepChassis(s,input,dt){
   s.angle=damp(s.angle,turn,auto?19:turn===0?13.4:turn*s.angle<0?11.2:7.8,dt)
   const u=s.vel,v=s.sideVel,r=s.rot,speed=abs(u)
   const slope=grade(s.d)
-  const incline=bank(s.d)-.00234*s.l
+  const incline=milan?0:bank(s.d)-.00234*s.l
   const k=curve(s.d)
   const rRoad=heading(s.d)
   const cy=cos(s.yaw),sy=sin(s.yaw)

@@ -307,7 +307,7 @@ export class Menu {
   }
   mapStatus(){
     const s=this.app.state,flag=this.markAt()
-    if(flag==null)return 'Tap the road, or use left and right, to choose a destination'
+    if(flag==null)return milan?'Turn at the zebra crossings to explore both avenues. Tap the main road to set a flag.':'Tap the road, or use left and right, to choose a destination'
     const away=flag-s.d
     const scale=this.app.prefs.imperial?.621371:1
     return 'Flag is '+(Math.abs(away)/1000*scale).toFixed(1)+(this.app.prefs.imperial?' mi ':' km ')+
@@ -316,7 +316,7 @@ export class Menu {
   paintMap(){
     const s=this.app.state,canvas=$('routeMap')
     drawWorldMap(canvas.getContext('2d'),s.d,s.racing||s.competing?null:this.markAt(),
-      this.app.prefs.imperial?'14.9 mi':'24.0 km')
+      this.app.prefs.imperial?'14.9 mi':'24.0 km',s.l)
     const status=$('mapStatus')
     if(status)status.textContent=this.mapStatus()
   }

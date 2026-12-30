@@ -1,4 +1,4 @@
-import {milan,sights} from './city-route.js'
+import {milan,sights,avenue,junction} from './city-route.js'
 import {CHUNK,roadPoint,groundPoint,creekWidth,creeks,bridges,tunnels,ranges} from './route.js'
 import {cuts} from './scatter.js'
 
@@ -105,12 +105,32 @@ export class Chart{
         c.strokeStyle='#e8d7bd52';c.lineWidth=15
         for(const sign of [-1,1])for(let i=0;i<80;i+=20){
           const d=start+i
-          if(sights.some(([at])=>d>at-28&&d<at+205))continue
+          if(Math.abs(d+10-junction(d+10))<15||sights.some(([at])=>d>at-28&&d<at+205))continue
           const x=sign<0&&d>=20000?-31:sign*21
           const p=roadPoint(d,x),q=roadPoint(d+17,x)
           c.beginPath();c.moveTo(p.x,p.z);c.lineTo(q.x,q.z);c.stroke()
         }
       }
+      c.lineCap='butt'
+      c.strokeStyle='#e5ecf6d9';c.lineWidth=3.6/scale
+      c.beginPath()
+      for(const side of [-avenue,avenue]){
+        for(let at=Math.max(0,lo*CHUNK);at<=Math.min(24000,hi*CHUNK);at+=10){
+          const point=roadPoint(at,side)
+          if(at===Math.max(0,lo*CHUNK))c.moveTo(point.x,point.z)
+          else c.lineTo(point.x,point.z)
+        }
+      }
+      c.stroke()
+      c.lineWidth=2.65/scale
+      c.beginPath()
+      for(let k=lo;k<=hi;k++){
+        const at=k*CHUNK+40
+        if(junction(at)!==at)continue
+        const p=roadPoint(at,-avenue),q=roadPoint(at,avenue)
+        c.moveTo(p.x,p.z);c.lineTo(q.x,q.z)
+      }
+      c.stroke()
       c.fillStyle='#ffd085'
       for(const [at] of sights)if(Math.abs(at-d)<840){
         const p=roadPoint(at+105)

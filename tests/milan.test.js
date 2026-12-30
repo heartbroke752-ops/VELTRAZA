@@ -6,6 +6,9 @@ const {sections,roadPoint,heading,tunnelShade,CHUNK,LENGTH}=await import('../src
 const {cityBlock}=await import('../src/milan.js')
 const {newRoom,roomText,normalizeCode}=await import('../src/private-link.js')
 const {lookouts}=await import('../src/lookouts.js')
+const {avenueAt,avenue,junction}=await import('../src/city-route.js')
+const {Drive}=await import('../src/drive.js')
+const {RoadPair,readFrame}=await import('../src/road-pair.js')
 
 test('Milan invites retain their route after formatting and paste',()=>{
   const code=newRoom()
@@ -31,8 +34,35 @@ test('Milan streams bounded blocks with clear traffic lanes across all six distr
         d+=(a[i]-p.x)*Math.sin(t)-(a[i+2]-p.z)*Math.cos(t)
       }
       const p=roadPoint(d)
-      assert.ok(Math.hypot(a[i]-p.x,a[i+2]-p.z)>4.48,'Obstruction near '+d)
+      const l=(a[i]-p.x)*Math.cos(heading(d))+(a[i+2]-p.z)*Math.sin(heading(d))
+      assert.ok(Math.abs(l-avenueAt(l))>4.48&&(Math.abs(l)>avenue||Math.abs(d-junction(d))>5.95),'Obstruction near '+d)
     }
     g.dispose()
+  }
+})
+
+test('Steer from the central road across the first intersection onto the east avenue',()=>{
+  const s=new Drive()
+  s.freeDrive=true;s.trafficEnabled=false;s.reset(20)
+  s.vel=6
+  for(let k=0;k<2520;k++){
+    const turn=s.d>=33&&s.l<10&&s.yaw<1.4?1:s.l>89&&s.yaw>.13?-1:0
+    s.tick({turn,throttle:s.vel<6?.19:0,brake:0,hand:0})
+  }
+  assert.ok(s.d>54&&Math.abs(s.l-avenue)<3&&s.vel>5)
+  assert.equal(s.toggleCruise(),false)
+  s.recover()
+  assert.equal(avenueAt(s.l),avenue)
+})
+
+test('Private drive frames permit Milan side streets and bound invalid positions',()=>{
+  const s=new Drive()
+  s.pair=new RoadPair(0);s.reset(780,'pair')
+  const prefs={paints:[0,0,0],designs:[[0,0,0],[0,0,0],[0,0,0]]}
+  for(const l of [-96,-50,0,50,96,160]){
+    s.l=l
+    const frame=s.pair.frame(s,prefs,1000,false)
+    if(l>101)assert.equal(readFrame(frame),null)
+    else assert.equal(readFrame(frame).l,l)
   }
 })

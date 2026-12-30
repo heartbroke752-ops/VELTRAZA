@@ -1,3 +1,4 @@
+import {milan} from './city-route.js'
 import * as T from 'three'
 import {bank,clamp,grade,heading,mix,smooth} from './route.js'
 
@@ -37,10 +38,10 @@ export class Glance{
     const lead=heading(d+(12+speed*8)*facing)-a
     const z=(wide?7.8:5.39)+rel*1.13+speed*.28
     const y=(wide?3.34:2.067)+rel*.52
-    const rot=turn*mix(.42,1,smooth(.65,1.45,Math.abs(turn)))
+    const rot=milan?turn:turn*mix(.42,1,smooth(.65,1.45,Math.abs(turn)))
     const angle=this.angle+rot
     const cross=sin(angle),along=cos(angle)
-    const gap=Math.max(.24,4.023+l*Math.sign(cross))
+    const gap=milan?9:Math.max(.24,4.023+l*Math.sign(cross))
     const radius=Math.min(z,gap/Math.max(.001,abs(cross)))
     // Near the barrier, climb over the car instead of putting the camera
     // through an embankment. The elevation limit fits below tunnel lamps.

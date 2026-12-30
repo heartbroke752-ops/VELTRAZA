@@ -1,4 +1,4 @@
-import {mapSuffix,milan} from './city-route.js'
+import {mapSuffix,milan,avenueAt} from './city-route.js'
 import {PrivateLink,arrival,normalizeCode,roomText,validTicket} from './private-link.js'
 import {RoadPair,readFrame} from './road-pair.js'
 import {scanCode} from './invite-qr.js'
@@ -147,7 +147,7 @@ export class Duo{
     if(!a.menu.page)a.clearInput()
     a.restart(station,'pair')
     s.l=l.host?-1.68:1.68
-    if(prev&&prev.d<LENGTH-8)s.l=clamp(prev.l,-2.85,2.85)
+    if(prev&&prev.d<LENGTH-8)s.l=milan?prev.l:clamp(prev.l,-2.85,2.85)
     this.locked=true
     this.code=''
     this.notice=''
@@ -235,7 +235,8 @@ export class Duo{
     const peer=s.pair,life=peer.life
     a.restart(station,'pair')
     s.pair=peer
-    s.l=t.l>=0?-1.73:1.73
+    const lane=milan?avenueAt(t.l):0
+    s.l=lane+(t.l>=lane?-1.73:1.73)
     if(peer.life===life)peer.resetCar()
     this.locked=false
     a.hud.toast('Back together',1.8)

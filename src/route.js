@@ -99,7 +99,7 @@ function buildPath(){
     A[i]=sampleSpline(nodes,d,gi)
     Y[i]=sampleSpline(elevation,d,hi)+1.55*Math.sin(.019*d+.16)+.8*Math.sin(.0083*d+.51)+.117*Math.sin(d*.047)
     if(milan){
-      A[i]=.51*Math.sin(d*.0061)+.23*Math.sin(d*.013)+.12*Math.sin(d*.021)
+      A[i]=.39*Math.sin(d*.0045)+.122*Math.sin(d*.011)+.043*Math.sin(d*.018)
       Y[i]=3
     }
     if(i>0){

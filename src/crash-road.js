@@ -1,10 +1,11 @@
+import {milan} from './city-route.js'
 import {Vector3} from 'three'
 import {bank,bridges,clamp,curve,grade,heading,ranges,roadPoint,smooth,terrainHeight,tunnels} from './route.js'
 import {railKind} from './rails.js'
 
 const {abs,cos,sin,sqrt,min,max,sign,round}=Math
 const center=new Vector3()
-const crown=.00117
+const crown=milan?0:.00117
 // Metres from the same surveys as art/tunnels.py and art/bridges.py.
 const vaultRises=[4.68,4.93,4.45,4.99,4.76,4.91,4.87,4.59,4.79,4.51]
 const decks=[7.94,6.59,6.74,7.59,6.85,6.63,6.39,6.87,8.34,6.76,7.83]
@@ -46,7 +47,7 @@ export class Ground {
     this.deck=0
     this.vault=0
     const nearVerge=max(x,abs(lastL))>4.04
-    if(nearVerge||this.y>spring-.38){
+    if(!milan&&(nearVerge||this.y>spring-.38)){
       const bore=ranges(d,tunnels,4)
       if(bore){
         const edge=min(d-bore[0],bore[1]-d)

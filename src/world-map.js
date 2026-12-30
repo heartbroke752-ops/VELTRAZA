@@ -1,4 +1,5 @@
 // The whole route from above, used to mark a destination.
+import {milan,avenue,firstJunction,lastJunction,blockLength} from './city-route.js'
 import {roadPoint,LENGTH,STAGE,sections,clamp} from './route.js'
 
 export const MAP_W=960,MAP_H=720,MARK_STEP=200
@@ -44,7 +45,7 @@ export function pickDistance(x,y){
   }
   return clampMark(d)
 }
-export function drawWorldMap(c,here,mark,total){
+export function drawWorldMap(c,here,mark,total,lateral=0){
   c.clearRect(0,0,MAP_W,MAP_H)
   c.fillStyle='#0b1116';c.fillRect(0,0,MAP_W,MAP_H)
   c.lineCap=c.lineJoin='round'
@@ -53,6 +54,17 @@ export function drawWorldMap(c,here,mark,total){
     for(let d=from;d<to;d+=STEP){const p=mapPoint(d);c.lineTo(p.x,p.y)}
     const end=mapPoint(to);c.lineTo(end.x,end.y)
     c.strokeStyle=color;c.lineWidth=width;c.stroke()
+  }
+  if(milan){
+    for(const offset of [-25,25]){
+      c.save();c.translate(0,offset);trace(0,LENGTH,'#9fb7be',5);c.restore()
+    }
+    c.beginPath()
+    for(let d=firstJunction;d<=lastJunction;d+=blockLength){
+      const p=mapPoint(d)
+      c.moveTo(p.x,p.y-25);c.lineTo(p.x,p.y+25)
+    }
+    c.strokeStyle='#95a8b3';c.lineWidth=2;c.stroke()
   }
   trace(0,LENGTH,'#e7e8e2',22)
   trace(0,LENGTH,'#232c33',13)
@@ -65,6 +77,7 @@ export function drawWorldMap(c,here,mark,total){
   })
   const flag=(d,color,label,up)=>{
     const p=mapPoint(d)
+    if(milan&&label==='YOU')p.y+=25*lateral/avenue*(Math.floor(d/SPAN)%2?-1:1)
     c.fillStyle=color;c.strokeStyle='#0b1116';c.lineWidth=6
     c.beginPath();c.arc(p.x,p.y,19,0,Math.PI*2);c.stroke();c.fill()
     c.font='700 30px Bahnschrift,Arial,sans-serif'

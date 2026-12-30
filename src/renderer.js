@@ -375,7 +375,7 @@ export class Renderer {
   updateCar(s,shutter=false){
     const {d,l,vel}=s
     const a=heading(d)+(s.yaw||0)
-    this.car.position.copy(roadPoint(d,l,-.00117*l*l+.009))
+    this.car.position.copy(roadPoint(d,l,milan?.009:-.00117*l*l+.009))
     const along=Math.cos(s.yaw||0),across=Math.sin(s.yaw||0)
     this.car.rotation.set(Math.atan(grade(d)*along+bank(d)*across),-a,Math.atan(bank(d)*along-grade(d)*across),'YXZ')
     const brake=s.brakeLight??s.brake??0,light=Math.max(this.u.under.value,s.lamps||0,this.u.dusk.value*.62,this.u.rainCloud.value*.895)
@@ -445,7 +445,7 @@ export class Renderer {
         cars.set(t,car)
       }
       const a=heading(t.d)+(t.sign<0?Math.PI:0)+t.yaw
-      roadPoint(t.d,t.l,-.00117*t.l*t.l+.009,car.position)
+      roadPoint(t.d,t.l,milan?.009:-.00117*t.l*t.l+.009,car.position)
       car.rotation.set(Math.atan(grade(t.d))*t.sign,-a,Math.atan(bank(t.d))*t.sign,'YXZ')
       if(!car.data.lite){
         car.params.playerPos.value.copy(car.position)
@@ -496,7 +496,7 @@ export class Renderer {
       const look=this.camIndex>=2
       const turn=s.camYaw??s.yaw??0,along=Math.cos(turn)
       const lead=heading(d+(12+speed*8)*along)-a
-      const rot=a+turn*mix(look?.87:.42,1,smooth(.65,1.45,Math.abs(turn)))
+      const rot=a+turn*(milan?1:mix(look?.87:.42,1,smooth(.65,1.45,Math.abs(turn))))
       const z=(v.z+(look?0:(relAspect-1)*1.13+speed*.28))*(s.riding&&!look?.8:1)
       const y=v.y+(!look?(relAspect-1)*.52:0)
       const da=rot+(look?.04:.196)*lead
@@ -524,7 +524,7 @@ export class Renderer {
     const u=this.u,c=this.shadowCamera
     this.shadowTex=plan.target
     if(plan.first){
-      const center=roadPoint(plan.anchor+28,0,3.8)
+      const center=roadPoint(plan.anchor+(milan?10:28),milan?this.shadowLane:0,3.8)
       const dir=u.sun.value.clone()
       dir.y=mix(.537,.354,u.dusk.value)
       c.position.copy(center).addScaledVector(dir,116)
@@ -664,6 +664,8 @@ export class Renderer {
       this.understory.update(this.nature,around,this.force,this.camera)
       this.riva.update(this.nature,around,this.force,this.camera)
     }
+    if(milan&&Math.abs((this.shadowLane??0)-s.l)>13)this.force=true
+    if(milan&&(this.force||this.shadowLane===undefined))this.shadowLane=s.l
     const request=this.sunCache.begin(d,this.lightMark,this.scale,this.u.clock.value,this.force,still||!!orbit)
     this.sunCache.advance(this.u,d,this.u.clock.value,!!request)
     if(request)this.shadow(request)

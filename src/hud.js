@@ -1,3 +1,4 @@
+import {exploring,avenueAt} from './city-route.js'
 import {icon} from './icons.js'
 import {tyreMessage} from './casing.js'
 import {touchLayout,setTouch} from './touch.js'
@@ -140,7 +141,12 @@ export class HUD{
       if(this.mapFrame.hidden!==onDash)this.mapFrame.hidden=onDash
       if(!this.compact&&!onDash)this.drawMap(s,dest)
       this.nextMap=now+48
-      text($('remain'),lengthLabel(Math.abs(dest-s.d),this.imperial))
+      text($('remain'),lengthLabel(exploring(s)?Math.hypot(dest-s.d,s.l):Math.abs(dest-s.d),this.imperial))
+      if(exploring(s)){
+        const avenue=avenueAt(s.l)
+        const street=Math.abs(s.l-avenue)>5?'Cross street':avenue>0?'East avenue':avenue<0?'West avenue':''
+        text($('place'),sections[section].name+(street?' · '+street:''))
+      }
       const facing=Math.cos(s.yaw)<0?-1:1
       const ahead=back?sections[section-1]?.name||'Road start':sections[section+1]?.name||finishName
       text($('next'),flag!=null?((flag-s.d)*facing<0?'Flag: turn round':'Flag'):ahead)

@@ -12,3 +12,11 @@ export const sights=[
   [18080,'San Siro','Red roof beams sit above the stadium’s spiral towers.'],
   [20000,'Naviglio Grande','Follow the canal and its arched footbridges.']
 ]
+
+// Streets use the same distance and lateral coordinates as the driving
+// simulation. Keep all map, geometry and collision queries on this grid.
+export const avenue=96,blockLength=160,firstJunction=40,lastJunction=23880
+export const junction=d=>Math.max(firstJunction,Math.min(lastJunction,firstJunction+blockLength*Math.round((d-firstJunction)/blockLength)))
+export const avenueAt=l=>Math.sign(l)*Math.min(1,Math.round(Math.abs(l)/avenue))*avenue
+export const streetDistance=(d,l)=>Math.min(Math.abs(l-avenueAt(l)),Math.abs(d-junction(d)))
+export const exploring=s=>milan&&(s.mode==='drive'||s.mode==='pair')

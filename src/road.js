@@ -1,3 +1,4 @@
+import {avenue,junction} from './city-route.js'
 import * as T from 'three'
 import {creekMesh,joinCreek} from './creek.js'
 import {railKind} from './rails.js'
@@ -214,21 +215,38 @@ export function roadData(start,city=false){
   const data=[]
   const b=new Batch(),hill=new Batch(),road=new Batch(),sig=new Batch()
   b.contour=[]
+  if(city){
+    // Three flat avenues. Cross streets stop at their edges, sharing the
+    // existing asphalt, headlamp and puddle shader without overlapping it.
+    const cuts=[-4.585,-3.96,-2.36,0,2.36,3.96,4.585]
+    for(const offset of [-avenue,0,avenue]){
+      strip(road,cuts,start,end,2,(d,l)=>roadPoint(d,l+offset))
+    }
+    const j=junction(start+40)
+    if(j>=start&&j<end){
+      for(const offset of [-avenue,0]){
+        for(let i=0;i<=24;i++){
+          const l=offset+4.585+(avenue-9.17)*i/24
+          for(let k=-3;k<=3;k++){
+            const idx=road.vertex(roadPoint(j+k*2,l),-k*1.5,30000+l)
+            if(i&&k>-3)road.quad(idx-8,idx-1,idx,idx-7)
+          }
+        }
+      }
+    }
+    for(let i=0;i<road.pos.length;i+=3)road.tone.push(0,0,0)
+    return [{name:'road',packet:road.packet()}]
+  }
   strip(road,[-4.585,-3.96,-2.36,0,2.36,3.96,4.585],start,end,2,(d,l)=>roadPoint(d,l,-.00117*l*l))
   // Paint lamp tint into the vertices across each tunnel threshold. The
   // road ahead already has its own exposure when viewed through a portal.
   for(let d=start;d<=end;d+=2){
-    const t=!city&&ranges(d,tunnels,3)
-    const span=!city&&ranges(d,bridges)
+    const t=ranges(d,tunnels,3)
+    const span=ranges(d,bridges)
     const seam=span&&nearestJoint(span,d)===d
     const rgb=t?tunnelLampColors[tunnels.indexOf(t)]:black
     const weight=t?smooth(-3,4,Math.min(d-t[0],t[1]-d)):0
     for(let i=0;i<7;i++)road.tone.push(seam?-1:rgb[0]*weight,rgb[1]*weight,rgb[2]*weight)
-  }
-  if(city){
-    const packet=road.packet()
-    crownNormals(packet)
-    return [{name:'road',packet}]
   }
   for(const s of [-1,1]){
     const offsets=cuts.slice()

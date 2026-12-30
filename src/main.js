@@ -38,6 +38,7 @@ function settings(){
   if(!data)return p
   const caps={steering:1,reach:2,controlSize:2,contrast:2,layout:1,difficulty:1,sky:2,weather:3,car:lineup.length-1,assist:1,gearbox:1,camera:4,quality:profiles.length-1,frameLimit:2,rival:2,track:tracks.length-1}
   for(const key in p){
+    if(milan&&key==='best'&&data.course!==2)continue
     const value=data[key]
     if(typeof value==='boolean'&&typeof p[key]==='boolean')p[key]=value
     if(typeof p[key]==='number'&&Number.isFinite(value)){
@@ -174,7 +175,7 @@ export class Strada {
     window.show()
   }
   save(){
-    if(!staging)try{localStorage.setItem(saveKey,JSON.stringify(this.prefs))}catch{}
+    if(!staging)try{localStorage.setItem(saveKey,JSON.stringify(milan?{...this.prefs,course:2}:this.prefs))}catch{}
   }
   invalidate(){this.dirty=true}
   clearInput(){this.pacer.reset();this.input.clear();this.state.request=0;this.step=0;this.last=0;this.resetStats()}
@@ -343,6 +344,7 @@ export class Strada {
     if(name==='pilot'){
       if(s.competing)this.hud.toast('Cruise is off during races')
       else if(s.racing)this.hud.toast('Cruise is off during time trials')
+      else if(milan&&Math.abs(s.l)>4.5&&!s.autopilot)this.hud.toast('Return to the main road for cruise')
       else s.toggleCruise()
     }
     if(name==='camera'){
