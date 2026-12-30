@@ -2,7 +2,7 @@
 import * as T from 'three'
 import {binary} from './asset.js'
 
-export const bikeSpec={name:'H2 Bike',year:'2025',type:'Supercharged inline four',power:300,weight:600,speed:337,grip:1.1,edge:.994}
+export const bikeSpec={name:'H2 Bike',year:'2025',type:'Supercharged inline four',power:300,weight:600,curb:240,speed:337,grip:1.1,edge:.994}
 
 const vertexShader=/*glsl*/`
 varying vec3 vWorld,vNormal,vLocal,vFace;

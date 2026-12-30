@@ -115,7 +115,9 @@ export class HUD{
     const section=stageAt(s.d)
     // A flag set on the map takes over from the next section marker.
     const flag=s.mode==='drive'?s.destination:null
-    const dest=flag??Math.min(LENGTH,(section+1)*STAGE)
+    // A free driver heading back counts down to the start of this section.
+    const back=s.mode==='drive'&&Math.cos(s.yaw)<0
+    const dest=flag??(back?section*STAGE:Math.min(LENGTH,(section+1)*STAGE))
     const v=s.kmh*(this.imperial?.621371:1)
     const racing=s.competing&&s.race
     if(this.current!==section||this.mode!==s.mode){
@@ -140,7 +142,8 @@ export class HUD{
       this.nextMap=now+48
       text($('remain'),lengthLabel(Math.abs(dest-s.d),this.imperial))
       const facing=Math.cos(s.yaw)<0?-1:1
-      text($('next'),flag!=null?((flag-s.d)*facing<0?'Flag: turn round':'Flag'):sections[section+1]?.name||finishName)
+      const ahead=back?sections[section-1]?.name||'Road start':sections[section+1]?.name||finishName
+      text($('next'),flag!=null?((flag-s.d)*facing<0?'Flag: turn round':'Flag'):ahead)
       $('progress').style.transform='scaleX('+clamp((s.d-section*STAGE)/STAGE,.01,1)+')'
       if(!$('fps').hidden)text($('fps'),fps>0?Math.round(fps)+' FPS':'— FPS')
     }
@@ -204,7 +207,8 @@ export class HUD{
       el.disabled=!repair
       if(!note){el.textContent='';el.removeAttribute('aria-label');return}
       // Only fixed HUD copy and locally computed numerical values are drawn.
-      const mark=mask?axleDiagram(mask,burst):icon(this.hot&&!repair?'brake':'car',22)
+      // The axle diagram is a car's four wheels.
+      const mark=mask&&!s.riding?axleDiagram(mask,burst):icon(this.hot&&!repair?'brake':'car',22)
       const hint=touch?'Tap to repair':'Press R to repair'
       el.setAttribute('aria-label',note+(repair?'. '+hint:''))
       el.classList.toggle('severe',!!burst||s.wrecked)

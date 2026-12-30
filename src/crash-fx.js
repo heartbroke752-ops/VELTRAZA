@@ -301,7 +301,7 @@ export class CrashFX {
     const mask=s.ride?.burstMask||0
     const blown=mask&~this.burstMask
     this.burstMask=mask
-    if(blown)this.traces.burst(this,this.player,s,blown)
+    if(blown&&!s.riding)this.traces.burst(this,this.player,s,blown)
     const scraping=s.scrape>.069&&s.contact?.scrape&&abs(s.vel)>2.35
     if(!(this.root.visible||this.queue.length||this.rivals.length||scraping||this.traces.sources.size))return
     this.wet=clamp(.71*(s.rain||0)+.35*(s.ride?.water||0),0,1)

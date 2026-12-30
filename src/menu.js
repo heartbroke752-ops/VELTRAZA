@@ -197,12 +197,13 @@ export class Menu {
     if(this.page==='garage'){
       const paint=p.paints[s.carId]
       body='<div class="stack"><div class="kicker">VELTRAZA &nbsp; / &nbsp; '+car.year+'</div><div class="subhead">'+car.name+'</div><div class="detail">'+car.type+'</div>'+
-       stats([['Power',car.power+' hp'],['Curb weight',car.weight.toLocaleString('en-US')+' kg'],['Top speed',Math.round(car.speed*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')]])+
+       stats([['Power',car.power+' hp'],['Curb weight',(car.curb??car.weight).toLocaleString('en-US')+' kg'],['Top speed',Math.round(car.speed*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')]])+
        (s.riding?'':'<div class="kicker">'+colours[paint][0]+'</div><div class="swatches">'+colours.map(([label,hex],i)=>'<button data-action="paint-'+i+'" aria-label="'+label+'" title="'+label+'" class="swatch '+(i===paint?'on':'')+'" style="--color:'+hex+'"></button>').join('')+'</div>')+
        lineup.map((v,i)=>row('car-'+i,v.name,'#0'+(i+1),s.carId===i&&!s.riding?icon('check'):'')).join('')+
        (event||s.pair?'':row('bike',bikeSpec.name,'#0'+(lineup.length+1),s.riding?icon('check'):''))+
        (s.riding?'':row('workshop','Customise','tune',icon('arrow',15)))+'</div>'
-      footer=hints(['decrease','Paint','←'],['increase','Paint','→'],['front','Rotate','C'],['back','Done','Esc'])
+      // The bike keeps its own paintwork.
+      footer=hints(...(s.riding?[]:[['decrease','Paint','←'],['increase','Paint','→']]),['front','Rotate','C'],['back','Done','Esc'])
     }
     if(this.page==='workshop'){
       const paint=p.paints[s.carId]
@@ -404,7 +405,7 @@ export class Menu {
     if(name==='increase'||name==='decrease'){
       const right=name==='increase'
       if(this.page==='garage'){
-        this.act('paint-'+((p.paints[s.carId]+colours.length+(right?1:-1))%colours.length))
+        if(!s.riding)this.act('paint-'+((p.paints[s.carId]+colours.length+(right?1:-1))%colours.length))
       }else if(this.page==='photo'){
         this.orbit.azimuth+=right?.139:-.139;limitView(this.orbit);app.invalidate()
       }else if(this.page==='lobby'&&['duo-car','duo-sector'].includes(this.items[this.index]?.dataset.action))this.act('select',right?1:-1)
@@ -535,7 +536,7 @@ export class Menu {
       return
     }
     if(name==='travelNow'){app.restart(this.choice*STAGE,'drive');return}
-    if(name==='garage')this.go(name,s.carId)
+    if(name==='garage')this.go(name,s.riding?lineup.length:s.carId)
     else if(name==='trial'&&s.racing)this.go('endTrial')
     else this.go(name)
   }

@@ -201,7 +201,7 @@ export class Strada {
     if((this.state.competing||this.state.racing)&&this.state.started)return
     if(this.prefs.bike){
       this.prefs.bike=this.state.bike=false
-      this.game.force=true;this.save();this.invalidate()
+      this.game.force=true;this.applyPrefs();this.save();this.invalidate()
     }
     if(id===this.state.carId)return
     await this.game.changeCar(id,this.prefs.paints[id])
