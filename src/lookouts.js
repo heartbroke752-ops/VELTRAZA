@@ -1,7 +1,8 @@
+import {milan,sights} from './city-route.js'
 import {stageAt,sections} from './route.js'
 
 // Scenic stops along the VELTRAZA mountain and coastal route.
-export const lookouts=[
+export const lookouts=(milan?sights:[
   [2226,'Silverlake Village','Follow the waterfront past the bell tower and stone houses.'],
   [2984,'Island Fortress','Look left across the water from the viaduct to the old island fortress.'],
   [4068,'Forest Falls','The cascade drops into the creek on the right, beyond the timber rail.'],
@@ -12,4 +13,4 @@ export const lookouts=[
   [18160,'Highland Observatory','Look left at the moving telescope inside the zinc dome.'],
   [20813,'Golden Coast Crossing','Take the elevated curve along the sunset coast.'],
   [23910,'Starpoint Lighthouse','Roll into the final bend beside the lighthouse and its turning beacon.']
-].map(([d,name,description])=>({d,name,description,section:sections[stageAt(d)].name}))
+]).map(([d,name,description])=>({d,name,description,section:sections[stageAt(d)].name}))

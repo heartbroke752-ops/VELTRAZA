@@ -33,7 +33,7 @@ export async function warmDevice(g,progress,interior=false){
   const scene=g.scene
   const [resolve,isolate,scatter,film,air]=g.optics.passes
   const seen=new Set()
-  const main=[g.car,g.reflector,g.stage,g.sky,g.nature.root,g.basin.root,g.sprigs?.root,g.ivy?.root,
+  const main=[g.car,g.reflector,g.stage,g.sky,g.nature?.root,g.basin?.root,g.sprigs?.root,g.ivy?.root,
     g.trails?.mesh,g.leaves?.mesh,g.precipitation?.mesh]
   if(g.crashes){
     g.crashes.prepareBodies?.([g.car.data,...(g.trafficData??[])])
@@ -49,7 +49,7 @@ export async function warmDevice(g,progress,interior=false){
   if(g.materials?.stream)main.push(new T.Mesh(g.sky.geometry,g.materials.stream))
   const programs=gatherPrograms([...main,resolve,isolate,scatter,air],seen)
   // Override materials for the two shadow passes.
-  const rock=g.nature.sets[5]
+  const rock=g.nature?.sets[5]
   if(rock){
     const instance=Object.create(rock)
     instance.material=g.nature.depth;instance.children=[]

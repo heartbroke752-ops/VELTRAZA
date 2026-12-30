@@ -1,5 +1,6 @@
 // An invitation lives in the URL fragment. It is never a query parameter,
 // an analytics event or part of the solo game's preferences.
+import {milan} from './city-route.js'
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const random=n=>crypto.getRandomValues(new Uint8Array(n))
 const base64=data=>btoa(String.fromCharCode(...new Uint8Array(data)))
@@ -8,7 +9,11 @@ const utf=new TextEncoder()
 const digest=text=>crypto.subtle.digest('SHA-256',utf.encode(text))
 const hex=raw=>Array.from(new Uint8Array(raw),v=>v.toString(16).padStart(2,'0')).join('')
 export const newTicket=()=>base64(random(32)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'')
-export const newRoom=()=>Array.from(random(12),v=>alphabet[v&31]).join('')
+export function newRoom(){
+  let code
+  do{code=Array.from(random(milan?10:12),v=>alphabet[v&31]).join('')}while(!milan&&code.startsWith('ML'))
+  return milan?'ML'+code:code
+}
 export const validTicket=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{43}$/.test(s)
 export const roomText=code=>code.match(/.{1,4}/g)?.join(' ')||''
 export function normalizeCode(s){

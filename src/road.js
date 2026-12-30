@@ -209,7 +209,7 @@ function joinBanks(packet,start,end){
   }
 }
 
-export function roadData(start){
+export function roadData(start,city=false){
   const end=start+CHUNK
   const data=[]
   const b=new Batch(),hill=new Batch(),road=new Batch(),sig=new Batch()
@@ -218,12 +218,17 @@ export function roadData(start){
   // Paint lamp tint into the vertices across each tunnel threshold. The
   // road ahead already has its own exposure when viewed through a portal.
   for(let d=start;d<=end;d+=2){
-    const t=ranges(d,tunnels,3)
-    const span=ranges(d,bridges)
+    const t=!city&&ranges(d,tunnels,3)
+    const span=!city&&ranges(d,bridges)
     const seam=span&&nearestJoint(span,d)===d
     const rgb=t?tunnelLampColors[tunnels.indexOf(t)]:black
     const weight=t?smooth(-3,4,Math.min(d-t[0],t[1]-d)):0
     for(let i=0;i<7;i++)road.tone.push(seam?-1:rgb[0]*weight,rgb[1]*weight,rgb[2]*weight)
+  }
+  if(city){
+    const packet=road.packet()
+    crownNormals(packet)
+    return [{name:'road',packet}]
   }
   for(const s of [-1,1]){
     const offsets=cuts.slice()

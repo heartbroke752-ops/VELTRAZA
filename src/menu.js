@@ -1,3 +1,4 @@
+import {milan} from './city-route.js'
 import {groups,preferenceRows,touchLabels,adjustVolume,lockReason} from './settings.js'
 import {qualityNames} from './fidelity.js'
 import {difficultyNames} from './race.js'
@@ -136,7 +137,7 @@ export class Menu {
   build(){
     const {state:s,prefs:p}=this.app
     const event=s.racing||s.competing
-    const labelsMap={lobby:'Private drive',duoFinish:'Starpoint Lighthouse',exitPair:'End drive?',pause:'Pause',race:'Road race',standings:'Standings',endRace:'Leave race',settings:'Settings',garage:'Garage',workshop:'Design',controls:'Controls',route:'Map',lookouts:'Scenic starts',viewpoint:'Travel',trial:'Time trial',finish:'Finish',splits:'Sector times',restart:'Restart',endTrial:'Leave trial',travel:'Travel',bookmark:'Continue'}
+    const labelsMap={lobby:'Private drive',duoFinish:milan?'Darsena':'Starpoint Lighthouse',exitPair:'End drive?',pause:'Pause',race:'Road race',standings:'Standings',endRace:'Leave race',settings:'Settings',garage:'Garage',workshop:'Design',controls:'Controls',route:'Map',lookouts:'Scenic starts',viewpoint:'Travel',trial:'Time trial',finish:'Finish',splits:'Sector times',restart:'Restart',endTrial:'Leave trial',travel:'Travel',bookmark:'Continue'}
     const km=km=>(km*(p.imperial?.621371:1)).toFixed(1)+(p.imperial?' mi':' km')
     const car=s.car
     const mark=this.app.journey.option(s)
@@ -149,7 +150,7 @@ export class Menu {
       const challenge=s.competing?row('standings','Standings','chequers',s.race.place+' / '+s.race.total)+row('endRace','Leave race','road'):
         (s.racing?'':row('race','Road race','chequers'))+row('trial',s.racing?'Leave time trial':'Time trial','timer')
       body='<nav>'+row('resume','Resume','resume')+(event&&s.started?'':row('garage','Change car','car'))+
-        (!event&&this.app.duo.online?row('lobby','Private drive','duo'):'')+bookmark+row('route','Route map','pin')+challenge+times+
+        (!event&&this.app.duo.online?row('lobby','Private drive','duo'):'')+(!event?row('switchMap',milan?'Mountain drive':'Milan city drive','pin',icon('arrow',15)):'')+bookmark+row('route','Route map','pin')+challenge+times+
         row('photo','Photo mode','photo')+row('settings','Settings','tune')+row('controls','Controls','controls')+row('restart','Restart','restart')+'</nav>'
       if(s.pair){
         const t=s.pair.peer
@@ -216,7 +217,7 @@ export class Menu {
       footer=hints(['decrease','Prev','←'],['increase','Next','→'],['front','Rotate','C'],['back','Done','Esc'])
     }
     if(this.page==='route'){
-      body='<div class="stack"><div class="kicker">Eagle Summit &nbsp; / &nbsp; '+km(24)+'</div><canvas id="routeMap" width="'+MAP_W+'" height="'+MAP_H+'" aria-label="Route map. Tap the road to mark a destination."></canvas>'+
+      body='<div class="stack"><div class="kicker">'+(milan?'Milano':'Eagle Summit')+' &nbsp; / &nbsp; '+km(24)+'</div><canvas id="routeMap" width="'+MAP_W+'" height="'+MAP_H+'" aria-label="Route map. Tap the road to mark a destination."></canvas>'+
        (event?'':'<div class="detail" id="mapStatus">'+this.mapStatus()+'</div>'+
          (this.markAt()!=null?row('mapGo','Drive there','pin')+row('mapJump','Jump there now','resume'):'')+
          (s.destination!=null?row('mapClear','Remove destination','restart'):''))+bookmark+
@@ -226,7 +227,7 @@ export class Menu {
       footer=backHint
     }
     if(this.page==='lookouts'){
-      body='<div class="stack"><div class="kicker">Eagle Summit &nbsp; / &nbsp; '+km(24)+'</div>'+
+      body='<div class="stack"><div class="kicker">'+(milan?'Milano':'Eagle Summit')+' &nbsp; / &nbsp; '+km(24)+'</div>'+
         lookouts.map(({d,name},i)=>row('site-'+i,name,'#'+String(i+1).padStart(2,'0'),km(d/1000))).join('')+'</div>'
       footer=backHint
     }
@@ -237,7 +238,7 @@ export class Menu {
       footer=backHint
     }
     if(this.page==='race'){
-      body='<div class="stack"><div class="kicker">Eagle Summit &nbsp; / &nbsp; '+km(24)+'</div><div class="subhead">Six cars to '+finishName+'</div>'+
+      body='<div class="stack"><div class="kicker">'+(milan?'Milano':'Eagle Summit')+' &nbsp; / &nbsp; '+km(24)+'</div><div class="subhead">Six cars to '+finishName+'</div>'+
         '<div class="detail">Start on throttle. The first car across the line wins. Watch for wet braking zones and slower cars in the tunnels.</div>'+
         raceTable(s,p)+row('raceNow','Start race','chequers')+adjust('set-difficulty','Difficulty',difficultyNames[p.difficulty])+row('back','Back','left')+'</div>'
       footer=backHint
@@ -389,6 +390,14 @@ export class Menu {
       if(groups[index]){
         this.group=index;this.index=0;this.build();app.audio.cue('tap')
       }
+      return
+    }
+    if(name==='switchMap'&&!s.pair&&!event){
+      const url=new URL(location.href)
+      if(milan)url.searchParams.delete('map')
+      else url.searchParams.set('map','milan')
+      url.hash=''
+      location.assign(url)
       return
     }
     if(name.startsWith('duo-')){

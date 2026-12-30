@@ -1,3 +1,4 @@
+import {milan} from './city-route.js'
 import * as T from 'three'
 import {lampField} from './lamp-field.js'
 import {climate} from './climate.js'
@@ -48,7 +49,7 @@ export class LightRig {
     u.damp.value=wetness
     u.rainCloud.value=cover
     const a=this.style==='sunset'?1:this.style==='journey'?smooth(12500,23500,d):0
-    const az=-.536
+    const az=milan?2.09:-.536
     const h=mix(.206,.062,a)
     u.canopySample.value.set(0,0)
     u.clock.value=time%2048
@@ -244,7 +245,7 @@ vec3 atmosphere(vec3 d){
   float angle=d.y*inversesqrt(max(.00001,1.-d.y*d.y));
   vec3 sky=air(d,u);
   vec3 c=sky;
-  if(angle<.423)c=mountain(d,u,angle+eyePos.y*.000065,sky);
+  ${milan?'c=mix(mist,sky,smoothstep(.0,.22,angle));':'if(angle<.423)c=mountain(d,u,angle+eyePos.y*.000065,sky);'}
   return c;
 }
 uniform sampler2D onda;

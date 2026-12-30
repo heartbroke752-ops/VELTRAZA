@@ -1,3 +1,4 @@
+import {mapSuffix,milan} from './city-route.js'
 import {profiles,pixelBudget} from './fidelity.js'
 import {showPlates} from './plates.js'
 import {warmDevice,loaderProgress} from './warmup.js'
@@ -24,7 +25,7 @@ const params=new URLSearchParams(location.search)
 const staging=params.get('test')==='1'
 const canvas=document.getElementById('world')
 const loader=document.getElementById('load')
-const saveKey='veltraza-drive-1'
+const saveKey='veltraza-drive-1'+mapSuffix
 function settings(){
   const p={
     sky:0,weather:0,layout:0,difficulty:0,camera:0,car:0,bike:false,assist:0,gearbox:0,quality:0,dynamic:true,frameLimit:0,traffic:true,hands:true,imperial:true,vibration:false,cinematic:!matchMedia('(prefers-reduced-motion: reduce)').matches,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -105,11 +106,11 @@ export class Strada {
     }
     report(.55,'Preparing the light')
     await Promise.all([sample,warmDevice(game,(v,stage)=>report(.55+.4*v,stage),this.prefs.camera===4)])
-    report(.97,'Ready at Silverlake')
+    report(.97,'Ready at '+sections[0].name)
     game.draw(this.state,0,null,true)
     this.samples=1;this.dirty=false
     this.hud.update(this.state,performance.now(),0)
-    report(1,'Ready at Silverlake')
+    report(1,'Ready at '+sections[0].name)
     this.hud.root.hidden=staging&&!params.has('hud')
     if(staging)loader.hidden=true
     else{
@@ -156,7 +157,7 @@ export class Strada {
   }
   installStudio(){
     const g=this.game,s=this.state
-    g.scale=1;g.nature.density=1;g.resize()
+    g.scale=1;if(g.nature)g.nature.density=1;g.resize()
     window.show=(d=0,style='afternoon',view=0,orb=null,l=1.38)=>{
       s.select(g.car.data.id)
       s.weather=g.rig.weather

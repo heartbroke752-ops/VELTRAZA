@@ -1,3 +1,4 @@
+import {milan,sights} from './city-route.js'
 import {CHUNK,roadPoint,groundPoint,creekWidth,creeks,bridges,tunnels,ranges} from './route.js'
 import {cuts} from './scatter.js'
 
@@ -89,6 +90,34 @@ export class Chart{
   }
   paint(c,d,pos,a,scale){
     const lo=Math.floor((d-512)/CHUNK),hi=Math.floor((d+744)/CHUNK)
+    if(milan){
+      c.save()
+      c.rotate(-a);c.scale(scale,scale);c.translate(-pos.x,-pos.z)
+      for(let k=lo;k<=hi;k++){
+        const start=k*CHUNK
+        if(start>=20000){
+          c.strokeStyle='#58b5d4';c.lineWidth=14;c.beginPath()
+          for(let i=0;i<=80;i+=8){
+            const p=roadPoint(start+i,-15);c.lineTo(p.x,p.z)
+          }
+          c.stroke()
+        }
+        c.strokeStyle='#e8d7bd52';c.lineWidth=15
+        for(const sign of [-1,1])for(let i=0;i<80;i+=20){
+          const d=start+i
+          if(sights.some(([at])=>d>at-28&&d<at+205))continue
+          const x=sign<0&&d>=20000?-31:sign*21
+          const p=roadPoint(d,x),q=roadPoint(d+17,x)
+          c.beginPath();c.moveTo(p.x,p.z);c.lineTo(q.x,q.z);c.stroke()
+        }
+      }
+      c.fillStyle='#ffd085'
+      for(const [at] of sights)if(Math.abs(at-d)<840){
+        const p=roadPoint(at+105)
+        c.beginPath();c.arc(p.x,p.z,6/scale,0,Math.PI*2);c.fill()
+      }
+      c.restore();return
+    }
     if(this.last!==lo||this.end!==hi){
       this.last=lo;this.end=hi
       for(const k of this.tiles.keys())if(k<lo||k>hi)this.tiles.delete(k)

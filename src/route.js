@@ -1,9 +1,10 @@
+import {milan,districts} from './city-route.js'
 import {Vector3, MathUtils} from 'three'
 export const {clamp,lerp}=MathUtils
 export const mix=lerp
 export const TAU=Math.PI*2
 export const LENGTH=24000, STAGE=4000, CHUNK=80, PAVE=4.25, RAIL=4.68
-export const sections=[
+export const sections=milan?districts.map((name,i)=>({name,label:'Milano',start:i*STAGE})):[
   {name:'Silverlake',label:'Lakeside',start:0},
   {name:'Pinewood Forest',label:'Old forest',start:4000},
   {name:'Pinecrest',label:'The villages',start:8000},
@@ -11,7 +12,7 @@ export const sections=[
   {name:'Eagle Summit',label:'Mountain pass',start:16000},
   {name:'Golden Coast',label:'Sunset coast',start:20000}
 ]
-export const finishName='Starpoint'
+export const finishName=milan?'Darsena':'Starpoint'
 export const tunnels=[[1472,1648],[5352,5512],[7112,7352],[10400,10560],[12912,13128],[14800,14944],[16312,16720],[19040,19144],[21136,21336],[22960,23152]]
 export const bridges=[[712,1032],[2896,3128],[5896,6080],[8936,9312],[11304,11576],[14104,14456],[17832,18144],[19712,19928],[20600,20976],[22520,22704],[23592,23792]]
 export const towns=[[2096,2392],[3248,3520],[7792,8544],[9632,9920],[10720,11112],[12128,12400],[15304,15648],[18640,18840],[21456,21920],[23232,23472]]
@@ -97,6 +98,10 @@ function buildPath(){
     while(d>elevation[hi+1][0])hi++
     A[i]=sampleSpline(nodes,d,gi)
     Y[i]=sampleSpline(elevation,d,hi)+1.55*Math.sin(.019*d+.16)+.8*Math.sin(.0083*d+.51)+.117*Math.sin(d*.047)
+    if(milan){
+      A[i]=.51*Math.sin(d*.0061)+.23*Math.sin(d*.013)+.12*Math.sin(d*.021)
+      Y[i]=3
+    }
     if(i>0){
       const theta=(A[i-1]+A[i])*.5
       const len=Math.sqrt(1-(Y[i]-Y[i-1])**2)
@@ -106,7 +111,7 @@ function buildPath(){
   for(let i=1;i<size-1;i++){
     S[i]=(Y[i+1]-Y[i-1])*.5
     K[i]=(A[i+1]-A[i-1])*.5
-    B[i]=clamp((A[Math.min(size-1,i+15)]-A[Math.max(0,i-15)])*-.114,-.065,.065)
+    B[i]=milan?0:clamp((A[Math.min(size-1,i+15)]-A[Math.max(0,i-15)])*-.114,-.065,.065)
   }
   const ox=X[pad],oz=Z[pad]
   for(let i=0;i<size;i++){X[i]-=ox;Z[i]-=oz}
@@ -235,6 +240,7 @@ export function groundPoint(d,l,h=0){
   return v
 }
 export function tunnelShade(d){
+  if(milan)return 0
   const m=ranges(d,tunnels,9)
   return m?smooth(-7,9,Math.min(d-m[0],m[1]-d)):0
 }

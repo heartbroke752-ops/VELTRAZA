@@ -1,3 +1,4 @@
+import {milan} from './city-route.js'
 import {binary} from './asset.js'
 import {setup} from './chassis.js'
 import {advanceWiper} from './cockpit-weather.js'
@@ -124,9 +125,9 @@ export class SonicState{
   sample(s,camera=0){
     const p=this.packet,d=s.d,vel=abs(s.vel)
     const tunnel=this.tunnel=tunnelShade(d)
-    const forest=this.forest=blend(d,forests,76)
-    const bridge=this.bridge=blend(d,bridges,8)
-    this.village=blend(d,towns,43)
+    const forest=this.forest=milan?0:blend(d,forests,76)
+    const bridge=this.bridge=milan?0:blend(d,bridges,8)
+    this.village=milan?1:blend(d,towns,43)
     // Sample the rock cut on either side at most once per four metres.
     // Use the surveyed terrain so a drop to water, flat village or open
     // bridge does not echo like a rock face. The mixer slews each return.

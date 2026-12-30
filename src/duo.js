@@ -1,3 +1,4 @@
+import {mapSuffix,milan} from './city-route.js'
 import {PrivateLink,arrival,normalizeCode,roomText,validTicket} from './private-link.js'
 import {RoadPair,readFrame} from './road-pair.js'
 import {scanCode} from './invite-qr.js'
@@ -5,7 +6,7 @@ import {sections,stageAt,STAGE,LENGTH,clamp} from './route.js'
 import {lineup} from './motor.js'
 import {icon} from './icons.js'
 
-const hostStore='strada-host-v1',roomStore='strada-drive-v1'
+const hostStore='strada-host-v1',roomStore='strada-drive-v1'+mapSuffix
 const $=id=>document.getElementById(id)
 const errors={
   request:'Check the invitation code and try again.',
@@ -64,7 +65,7 @@ export class Duo{
   }
   get active(){return !!this.app.state.pair}
   get setup(){return this.link?.setup}
-  get invitation(){return location.origin+location.pathname+'#join='+this.link.code}
+  get invitation(){return location.origin+location.pathname+(milan?'?map=milan':'')+'#join='+this.link.code}
   get waiting(){return !!this.link&&!this.link.start}
   get startDelay(){return this.link?.start?this.link.start-this.link.clock:0}
   updateExpiry(){
@@ -91,7 +92,12 @@ export class Duo{
     if(!this.online){this.notice=offline;this.refresh();return}
     const join=op==='join'
     if(join){
-      this.code=normalizeCode($('driveCode')?.value||'')
+      const raw=$('driveCode')?.value||''
+      this.code=normalizeCode(raw)
+      if(this.code&&((this.code.startsWith('ML'))!==milan)){
+        location.assign(location.pathname+(milan?'':'?map=milan')+'#join='+this.code)
+        return
+      }
       if(!this.code){this.notice='Enter the 12 characters from the host.';this.refresh(true);$('driveCode')?.focus();return}
     }
     this.busy=true
