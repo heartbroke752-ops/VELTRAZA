@@ -365,7 +365,7 @@ export class Renderer {
     const along=Math.cos(s.yaw||0),across=Math.sin(s.yaw||0)
     this.car.rotation.set(Math.atan(grade(d)*along+bank(d)*across),-a,Math.atan(bank(d)*along-grade(d)*across),'YXZ')
     const brake=s.brakeLight??s.brake??0,light=Math.max(this.u.under.value,s.lamps||0,this.u.dusk.value*.62,this.u.rainCloud.value*.895)
-    this.car.pose(s.rearWheel??s.wheel??0,s.steer||0,s.pitch||0,s.roll||0,s.heave||0,brake,light,s.reverseLight,s.frontWheel,s.ride,shutter?s:null)
+    this.car.pose(s.rearWheel??s.wheel??0,s.steer||0,(s.pitch||0)*1.6,(s.roll||0)*1.55,s.heave||0,brake,light,s.reverseLight,s.frontWheel,s.ride,shutter?s:null)
     setCoat(this.car.params,s)
     this.car.updateAero?.(s)
     this.car.updateMatrixWorld()

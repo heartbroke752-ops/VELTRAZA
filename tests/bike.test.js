@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {Drive,TICK} from '../src/drive.js'
-import {bikeSpec} from '../src/bike.js'
+import {bikeSpec,bikeAttitude} from '../src/bike.js'
 import {vehicleContact} from '../src/contact.js'
 import {Scene} from 'three'
 import {ContactTrails} from '../src/contact-trails.js'
@@ -60,4 +60,12 @@ test('The bike lays two tyre tracks on one line, the car four',()=>{
   }
   assert.equal(marks(true),2)
   assert.equal(marks(false),4)
+})
+
+test('Hard drive lifts the front, hard braking the rear, and cruising neither',()=>{
+  assert.ok(bikeAttitude(11.5,1,0,10).lift>.15)
+  assert.ok(bikeAttitude(-16,0,1,30).lift<-.08)
+  assert.equal(bikeAttitude(3,1,0,40).lift,0)
+  assert.equal(bikeAttitude(-16,0,0,30).lift,0)
+  assert.ok(bikeAttitude(8,1,0,10).squat>0&&bikeAttitude(-12,0,1,10).squat<0)
 })
