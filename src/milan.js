@@ -77,8 +77,8 @@ const chalk=[.81,.75,.63],marble=[.95,.87,.79],brick=[.51,.156,.077],iron=[.056,
   stone=[.49,.43,.36],shade=[.058,.048,.045],terracotta=[.47,.135,.059]
 const walls=[chalk,[.78,.43,.25],[.86,.68,.41],[.69,.43,.35],[.67,.65,.53],[.59,.66,.63]]
 const tau=Math.PI*2
-export function cityBlock(start,material){
-  const b=new Batch(),rng=random(start+83171),zone=stageAt(start)
+export function cityBlock(start,material,forest){
+  const sites=[],b=new Batch(),rng=random(start+83171),zone=stageAt(start)
   // x is lateral, z follows the street. Landmarks share a rigid local frame.
   function frame(d,l,a=heading(d)){
     const base=roadPoint(d,l),c=Math.cos(a),s=Math.sin(a)
@@ -99,11 +99,8 @@ export function cityBlock(start,material){
       }
     }
     function tree(x,y,z,k){
-      box(x,y,z,.29*k,4*k,.29*k,shade)
-      const tint=[.07+rng()*.09,.18+rng()*.18,.035+rng()*.05]
-      ring(x,y+2.1*k,z,.64*k,1.8*k,2.14*k,tint,7)
-      ring(x,y+3.9*k,z,2.14*k,1.65*k,1.47*k,tint,7)
-      ring(x,y+5.55*k,z,1.47*k,.78*k,0,tint,7)
+      // Preserve the seeded sequence for the rest of the block.
+      sites.push({point:p(x,y-.09*k,z),d:d+z,k,id:Math.floor(rng()*3),angle:rng()*tau,tint:rng()})
     }
     function arch(x,y,z,r,w,color){
       for(let i=0;i<14;i++){
@@ -376,5 +373,6 @@ export function cityBlock(start,material){
   const mesh=new T.Mesh(geo,material)
   mesh.userData.own=true
   mesh.name='Milano '+start
+  if(forest&&sites.length)forest.add(mesh,sites)
   return mesh
 }

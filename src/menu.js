@@ -394,8 +394,7 @@ export class Menu {
     }
     if(name==='switchMap'&&!s.pair&&!event){
       const url=new URL(location.href)
-      if(milan)url.searchParams.delete('map')
-      else url.searchParams.set('map','milan')
+      url.searchParams.set('map',milan?'silverlake':'milan')
       url.hash=''
       location.assign(url)
       return

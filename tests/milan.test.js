@@ -66,3 +66,13 @@ test('Private drive frames permit Milan side streets and bound invalid positions
     else assert.equal(readFrame(frame).l,l)
   }
 })
+
+test('main game URL starts in Milan and the mountain link opens Silverlake',async()=>{
+  const before=globalThis.location
+  try{
+    globalThis.location=new URL('https://veltraza-nine.vercel.app/')
+    assert.equal((await import('../src/city-route.js?root')).milan,true)
+    globalThis.location.search='?map=silverlake'
+    assert.equal((await import('../src/city-route.js?mountain')).milan,false)
+  }finally{globalThis.location=before}
+})

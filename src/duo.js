@@ -65,7 +65,7 @@ export class Duo{
   }
   get active(){return !!this.app.state.pair}
   get setup(){return this.link?.setup}
-  get invitation(){return location.origin+location.pathname+(milan?'?map=milan':'')+'#join='+this.link.code}
+  get invitation(){return location.origin+location.pathname+(milan?'?map=milan':'?map=silverlake')+'#join='+this.link.code}
   get waiting(){return !!this.link&&!this.link.start}
   get startDelay(){return this.link?.start?this.link.start-this.link.clock:0}
   updateExpiry(){
@@ -95,7 +95,7 @@ export class Duo{
       const raw=$('driveCode')?.value||''
       this.code=normalizeCode(raw)
       if(this.code&&((this.code.startsWith('ML'))!==milan)){
-        location.assign(location.pathname+(milan?'':'?map=milan')+'#join='+this.code)
+        location.assign(location.pathname+(milan?'?map=silverlake':'?map=milan')+'#join='+this.code)
         return
       }
       if(!this.code){this.notice='Enter the 12 characters from the host.';this.refresh(true);$('driveCode')?.focus();return}

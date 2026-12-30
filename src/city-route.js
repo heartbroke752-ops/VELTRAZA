@@ -1,5 +1,6 @@
 // A separate route is selected before the shared physics tables are built.
-export const milan=new URLSearchParams(globalThis.location?.search).get('map')==='milan'
+const route=new URLSearchParams(globalThis.location?.search).get('map')
+export const milan=route==='milan'||(route===null&&globalThis.location?.pathname==='/')
 export const mapSuffix=milan?'-milan':''
 export const districts=['Duomo','Castello Sforzesco','Arco della Pace','Porta Nuova','CityLife','Navigli']
 export const sights=[

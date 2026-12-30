@@ -12,6 +12,7 @@ import {impactView} from './incident.js'
 import {BarrierMeshes} from './rail-repair.js'
 import {LightRig,makeSky,common,surfaceFiles,fetchMaps,snapShadow} from './light.js'
 import {loadCockpit} from './cockpit.js'
+import {CityTrees} from './city-trees.js'
 import {habitatData,Nature} from './nature.js'
 import {loadCrinale} from './crinale.js'
 import {loadLampGlass} from './lamp-glass.js'
@@ -78,7 +79,7 @@ function target(width,height,depth=false,mips=false,samples=0){
 }
 function release(g){
   g.removeFromParent()
-  g.traverse(o=>{if(o.userData.own)o.geometry.dispose()})
+  g.traverse(o=>{if(o.userData.own)o.geometry.dispose();if(o.userData.cityTree)o.dispose()})
 }
 export class Renderer {
   constructor(canvas,report){
@@ -132,7 +133,7 @@ export class Renderer {
     const notify=()=>this.report?.(++count/(surfaceFiles.length+26))
     const [maps,data,habitat,lite,loam,windTable]=await Promise.all([
       fetchMaps([...surfaceFiles,'botany.webp'],notify,images),
-      vehicleData(0).then(v=>{notify();return v}),milan?null:habitatData(),
+      vehicleData(0).then(v=>{notify();return v}),habitatData(),
       fetchFleet(vehicleData),boscoData().then(t=>{notify();return t}),ondaData().then(t=>{notify();return t})
     ])
     maps.bosco={value:loam}
@@ -158,6 +159,7 @@ export class Renderer {
     if(milan){
       const [cockpit,lampGlass]=await Promise.all([loadCockpit(this.u),loadLampGlass(this.u)])
       this.city=city.cityBlock
+      this.cityTrees=new CityTrees(habitat,this.u)
       this.streetLife=new StreetLife(this.scene)
       this.cockpit=cockpit
       this.lampGlass=lampGlass
@@ -344,7 +346,11 @@ export class Renderer {
     }
     for(let i=c-rear;i<=c+road;i++)if(!this.chunks.has(i)){
       const g=corridor(i*CHUNK,this.materials,milan?roadData(i*CHUNK,true):this.landscape.get('road',i))
-      if(milan)g.add(this.city(i*CHUNK,this.materials.city))
+      if(milan){
+        const block=this.city(i*CHUNK,this.materials.city,this.cityTrees)
+        g.userData.streetTrees=block.children
+        g.add(block)
+      }
       this.chunks.set(i,g)
       this.stage.add(g)
       g.updateMatrixWorld(true)
@@ -356,6 +362,7 @@ export class Renderer {
     for(const [i,g] of this.chunks){
       const offset=i*CHUNK-d
       g.visible=offset<ahead&&offset+CHUNK> -back
+      if(milan&&g.visible)for(const tree of g.userData.streetTrees)tree.visible=tree.userData.proxy||offset<62&&offset+CHUNK> -62
       const {panel,farCount,works,worksCount,bankDepth}=g.userData
       if(bankDepth)bankDepth.visible=g.visible&&offset>=-223&&offset<203
       const far=offset>71*this.view.verge||offset< -153*this.view.verge
