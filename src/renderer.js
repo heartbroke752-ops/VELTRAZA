@@ -24,7 +24,7 @@ import {reflectionBand} from './reflection-band.js'
 import {signage} from './signage.js'
 import {surfaceMaterials} from './surface.js'
 import {Landscape} from './landscape.js'
-import {milan} from './city-route.js'
+import {milan,islands} from './city-route.js'
 import {corridor,roadData} from './road.js'
 import {RoadBands} from './road-bands.js'
 import {vehicleData,Motor,lineup} from './motor.js'
@@ -157,7 +157,9 @@ export class Renderer {
     this.crashes=new CrashFX(this.scene,this.u)
     this.u.crashLight={value:this.crashes.heat}
     if(milan){
-      const [cockpit,lampGlass]=await Promise.all([loadCockpit(this.u),loadLampGlass(this.u)])
+      const [cockpit,lampGlass,houses]=await Promise.all([loadCockpit(this.u),loadLampGlass(this.u),loadVillages(this.u,this.r,images,true)])
+      this.houses=houses
+      this.scene.add(houses.root)
       this.city=city.cityBlock
       this.cityTrees=new CityTrees(habitat,this.u)
       this.streetLife=new StreetLife(this.scene)
@@ -335,22 +337,35 @@ export class Renderer {
     this.mirrorMark=-Infinity
     this.optics.valid=false
   }
-  stream(d,jump=false){
+  regions(k,bank){
+    return islands.filter(({x,from,to})=>k*CHUNK>=from&&k*CHUNK<to&&Math.abs(x-bank*200)<=1220).map(r=>r.x).join(',')
+  }
+  stream(d,jump=false,l=0){
+    const bank=Math.round(l/200)
+    const shifted=milan&&this.bank!==bank
+    this.bank=bank
     const c=Math.floor(d/CHUNK)
-    if(this.index===c&&!jump)return
+    if(this.index===c&&!jump&&!shifted)return
     this.index=c
     this.landscape?.warm(c)
     let {road,rear}=this.view
     if(this.turned)[road,rear]=[rear,road]
-    for(const [k,g] of this.chunks)if(k<c-rear||k>c+road){
+    for(const [k,g] of this.chunks)if(k<c-rear||k>c+road||shifted&&g.userData.regions!==this.regions(k,bank)){
       this.chunks.delete(k);release(g)
     }
     for(let i=c-rear;i<=c+road;i++)if(!this.chunks.has(i)){
-      const g=corridor(i*CHUNK,this.materials,milan?roadData(i*CHUNK,true):this.landscape.get('road',i))
-      if(milan&&i>=0&&i*CHUNK<24000){
-        const block=this.city(i*CHUNK,this.materials.city,this.cityTrees)
-        g.userData.streetTrees=block.children
-        g.add(block)
+      const g=milan?new T.Group():corridor(i*CHUNK,this.materials,this.landscape.get('road',i))
+      if(milan){
+        g.userData.regions=this.regions(i,bank)
+        g.userData.plots=[];g.userData.streetTrees=[]
+        if(g.userData.regions)for(const origin of g.userData.regions.split(',').map(Number)){
+          const streets=corridor(i*CHUNK,this.materials,roadData(i*CHUNK,true,origin))
+          const block=this.city(i*CHUNK,this.materials.city,this.cityTrees,origin)
+          g.userData.plots.push(...block.userData.plots)
+          g.userData.streetTrees.push(...block.children)
+          g.userData.asphalt=streets.userData.asphalt
+          g.add(streets,block)
+        }
       }
       this.chunks.set(i,g)
       this.stage.add(g)
@@ -632,7 +647,7 @@ export class Renderer {
       this.index=undefined
       this.force=true
     }
-    this.stream(d)
+    this.stream(d,false,s.l)
     this.barriers.apply(s.rails,this.chunks,this.index)
     this.rig.update(d,time)
     this.u.timedRun.value=Number(!!(s.racing||s.competing))
@@ -654,6 +669,7 @@ export class Renderer {
     this.lens.set(this.camera,this.car,orbit,this.cockpit)
     this.updateTraffic(s,orbit,shutter)
     this.streetLife?.update(s)
+    this.houses?.update(this.chunks,s)
     this.rival.update(s,orbit,this.look.rear)
     this.precipitation.update(s,this.camera,this.mainTarget.height)
     this.leaves.update(s,this.camera.position)

@@ -268,7 +268,7 @@ export class Drive {
     }
     if(this.weather!=null)climate(this,this.weather,this.d)
     stepCoat(this,dt)
-    if(this.destination!=null&&this.mode==='drive'&&Math.hypot(this.d-this.destination,this.l)<30){
+    if(this.destination!=null&&this.mode==='drive'&&Math.hypot(this.d-this.destination,this.l-(this.destinationLane||0))<30){
       this.destination=null
       this.event('arrive')
     }

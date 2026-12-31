@@ -159,7 +159,7 @@ void main(){
   float lines=max(edge,stripe*broken);
   ${milan?`
   float crossing=abs(mod(d+40.,160.)-80.);
-  if(d<0.||d>23960.)crossing=80.;
+  if(d<0.||d>5720.)crossing=80.;
   if(d<25000.){
     lines*=smoothstep(6.,6.2,crossing);
     if(crossing>7.&&crossing<9.4&&lane<3.7)
@@ -173,14 +173,14 @@ void main(){
   if(timedRun>.5){
     // Timing transponders read the centre of each stripe. Scrub away a
     // little of the temporary chalk on the same wheel tracks as the road.
-    float split=abs(d-round(d/4000.)*4000.);
+    float split=abs(d-round(d/${milan?'960.':'4000.'})*${milan?'960.':'4000.'});
     float border=1.-smoothstep(3.783-fw,3.8+fw,x);
     float cover=border*smoothstep(-.493,-.172,fine+.41*large-top.a*.57)*(1.-wear*.235);
-    if(d>23995.&&d<24005.){
+    if(abs(d-${milan?'5760.':'24000.'})<5.){
       // A three-rank chequer, filtered analytically down to the horizon.
       float linesAA=max(fw,spanAA);
       float sx=sin((coord.x+.1725)*9.106065);
-      float sy=cos((d-24000.)*9.106065);
+      float sy=cos((d-${milan?'5760.':'24000.'})*9.106065);
       float aa=clamp(linesAA*6.28,.026,.99);
       float blocks=.5+.5*clamp(sx/aa,-1.,1.)*clamp(sy/aa,-1.,1.)*(1.-smoothstep(.072,.325,linesAA));
       vec3 flag=mix(vec3(.066,.065,.071),vec3(.895,.882,.804),blocks);

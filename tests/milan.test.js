@@ -20,7 +20,7 @@ test('Milan invites retain their route after formatting and paste',()=>{
 test('Milan streams bounded blocks with clear traffic lanes across all six districts',()=>{
   assert.equal(sections[0].name,'Duomo')
   assert.equal(sections.at(-1).name,'Navigli')
-  assert.equal(lookouts.length,8)
+  assert.equal(lookouts.length,12)
   for(let start=0;start<=LENGTH;start+=CHUNK){
     const mesh=cityBlock(start),g=mesh.geometry,a=g.attributes.position.array
     assert.ok(g.index.count/3<12000)
@@ -59,10 +59,10 @@ test('Private drive frames permit Milan side streets and bound invalid positions
   const s=new Drive()
   s.pair=new RoadPair(0);s.reset(780,'pair')
   const prefs={paints:[0,0,0],designs:[[0,0,0],[0,0,0],[0,0,0]]}
-  for(const l of [-618,-96,-50,0,50,96,160,570,624,626]){
+  for(const l of [-618,-96,-50,0,50,96,160,570,624,1400,3426]){
     s.l=l
     const frame=s.pair.frame(s,prefs,1000,false)
-    if(l>625)assert.equal(readFrame(frame),null)
+    if(l>3425)assert.equal(readFrame(frame),null)
     else assert.equal(readFrame(frame).l,l)
   }
 })
@@ -85,12 +85,12 @@ test('continuous Milan map projects every avenue onto the correct route distance
 })
 
 test('nine avenues and both shorelines span 30 square kilometres without folded bends',async()=>{
-  const {shore,avenues}=await import('../src/city-route.js')
+  const {shore,avenues,islands}=await import('../src/city-route.js')
   const {curve}=await import('../src/route.js')
   const {project,nearest}=await import('../src/atlas.js')
-  assert.equal(2*shore*LENGTH,30e6)
+  assert.equal(2*shore*islands.reduce((m,r)=>m+r.to-r.from,0),30e6)
   assert.equal(avenues.length,9)
-  for(let d=0;d<LENGTH;d++)assert.ok(Math.abs(curve(d)*shore)<.5)
+  for(let d=0;d<LENGTH;d++)assert.ok(Math.abs(curve(d)*(2800+shore))<.5)
   for(let d=0;d<LENGTH-120;d+=173)for(const l of [-shore,shore])assert.ok(Math.abs(nearest(...project(d,l))-d)<4)
 })
 
@@ -119,7 +119,51 @@ test('sidewalks allow driving while poles, signals and canal rails block the car
     cityContact(s)
     assert.ok(s.vel<1,'post at '+d)
   }
-  s.d=20100;s.l=-7.2;s.yaw=-Math.PI/2;s.vel=5
+  s.d=5100;s.l=-7.2;s.yaw=-Math.PI/2;s.vel=5
   cityContact(s)
   assert.ok(s.l> -6&&s.vel<1)
+})
+
+test('all five landmark islands have a drivable bridge to their neighbours',async()=>{
+  const {bridge,islands,spacing,firstJunction,lastJunction,blockLength,sights,sightIslands,highlights,islandAt}=await import('../src/city-route.js')
+  const {cityContact}=await import('../src/city-contact.js')
+  assert.equal(new Set(highlights.map(id=>sightIslands[id])).size,5)
+  for(const id of highlights){
+    const {from,to}=islandAt(sightIslands[id]),d=sights[id][0]
+    assert.ok(d>=from&&d+125<to)
+    const mesh=cityBlock(d+80,null,null,sightIslands[id])
+    mesh.geometry.computeBoundingBox()
+    assert.ok(mesh.geometry.boundingBox.max.y>22)
+    mesh.geometry.dispose()
+  }
+  for(const {x} of islands.slice(0,-1)){
+    let count=0
+    for(let j=firstJunction;j<=lastJunction;j+=blockLength){
+      if(!bridge(j,x))continue
+      count++
+      for(let l=x+570;l<x+spacing-570;l+=2){
+        const s={d:j,l,yaw:Math.PI/2,vel:5,sideVel:0,rot:0}
+        cityContact(s)
+        assert.ok(Math.abs(s.l-l)<.01&&Math.abs(s.d-j)<.01)
+      }
+    }
+    assert.ok(count>=5)
+  }
+})
+
+test('Silverlake houses span the districts and coast traffic stays on land',async()=>{
+  const {islands}=await import('../src/city-route.js')
+  const styles=new Set()
+  const s=new Drive()
+  for(const {from,to,x} of islands){
+    for(let d=from;d<to;d+=320){
+      const mesh=cityBlock(d,null,null,x)
+      for(const plot of mesh.userData.plots)styles.add(plot.n%18)
+      mesh.geometry.dispose()
+    }
+    s.reset(from+220);s.l=x;s.cityStream=false;s.updateTraffic(0)
+    assert.ok(s.traffic.length>0)
+    for(const t of s.traffic)assert.ok(t.d>=from&&t.d<to)
+  }
+  assert.equal(styles.size,18)
 })

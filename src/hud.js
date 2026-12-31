@@ -1,4 +1,4 @@
-import {exploring,avenueAt} from './city-route.js'
+import {exploring,avenueAt,islandAt} from './city-route.js'
 import {icon} from './icons.js'
 import {tyreMessage} from './casing.js'
 import {touchLayout,setTouch} from './touch.js'
@@ -141,11 +141,12 @@ export class HUD{
       if(this.mapFrame.hidden!==onDash)this.mapFrame.hidden=onDash
       if(!this.compact&&!onDash)this.drawMap(s,dest)
       this.nextMap=now+48
-      text($('remain'),lengthLabel(exploring(s)?Math.hypot(dest-s.d,s.l):Math.abs(dest-s.d),this.imperial))
+      text($('remain'),lengthLabel(exploring(s)?Math.hypot(dest-s.d,s.l-(flag!=null?s.destinationLane||0:islandAt(s.l).x)):Math.abs(dest-s.d),this.imperial))
       if(exploring(s)){
         const avenue=avenueAt(s.l)
-        const street=Math.abs(s.l)>581?'Beach':Math.abs(s.l-avenue)>5?'Cross street':Math.abs(avenue)===570?'Seafront':avenue>0?'East avenue':avenue<0?'West avenue':''
-        text($('place'),sections[section].name+(street?' · '+street:''))
+        const region=islandAt(s.l)
+        const street=Math.abs(s.l-region.x)>581?'Beach':Math.abs(s.l-avenue)>5?'Cross street':Math.abs(avenue-region.x)===570?'Seafront':avenue>0?'East avenue':avenue<0?'West avenue':''
+        text($('place'),(region.x?region.name:sections[section].name)+(street?' · '+street:''))
       }
       const facing=Math.cos(s.yaw)<0?-1:1
       const ahead=back?sections[section-1]?.name||'Road start':sections[section+1]?.name||finishName

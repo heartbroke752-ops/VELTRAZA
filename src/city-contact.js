@@ -1,4 +1,4 @@
-import {avenue,avenueAt,junction,coast,shore,sights} from './city-route.js'
+import {forecourt,bridge,spacing,sightIslands,islandAt,channel,avenue,avenueAt,junction,coast,shore,sights} from './city-route.js'
 import {curve,LENGTH,clamp} from './route.js'
 
 const {abs,sign,min,max,sin,cos,hypot}=Math
@@ -32,11 +32,19 @@ export function cityContact(s){
     if(n<1e-6&&abs(t)>.001)push(sign(t)*r,sign(t)*c,length+radius-abs(t))
     else if(n<width+radius)push(n?u/n:c,n?v/n:-r,width+radius-n)
   }
+  const origin=islandAt(s.l).x,local=s.l-origin,lane=a-origin
   const x=s.l-a,z=(s.d-j)*scale
-  if(abs(s.l)>=coast){
-    push(-sign(s.l),0,abs(s.l)+halfX-shore+2,false)
+  if(channel(s.d,origin)){
+    push(-sign(x),0,abs(x)+halfX-7.13)
+    return
+  }
+  if(abs(local)>=coast){
+    const link=bridge(j,local>0?origin:origin-spacing)
+    if(link&&abs(s.d-j)<6&&abs(local)>shore-5){
+      push(0,-sign(z),abs(z)+halfZ-6*scale)
+    }else push(-sign(local),0,abs(local)+halfX-shore+2,false)
     const base=Math.floor(s.d/80)*80+30
-    for(let i=0;i<3;i++)post(base+i*7,sign(s.l)*599)
+    if(!bridge(junction(base),local>0?origin:origin-spacing))for(let i=0;i<3;i++)post(base+i*7,origin+sign(local)*599)
   }else{
     const dx=abs(x)+halfX-10.9,dz=abs(z)+halfZ-8.6*scale
     if(dx>0&&dz>0){
@@ -47,35 +55,37 @@ export function cityContact(s){
   if(abs(x)>15)return
   for(const dir of [-1,1]){
     post(j-dir*7.1,a+dir*5.3)
-    if(a*dir> -coast)post(j-dir*6.7,a-dir*5.6)
+    if(lane*dir> -coast)post(j-dir*6.7,a-dir*5.6)
   }
   const d=Math.floor(s.d/20)*20+10
   const gap=abs(d-junction(d))
-  if(abs(a)===avenue&&gap>=20){
-    post(d,sign(a)*(avenue+6.3))
-    post(d,sign(a)*(avenue+9.94),.28)
+  if(abs(lane)===avenue&&gap>=20){
+    post(d,origin+sign(lane)*(avenue+6.3))
+    post(d,origin+sign(lane)*(avenue+9.94),.28)
   }
-  if(a!==0)return
-  const side=sign(s.l)
-  if(d%40===10&&gap>12)post(d,side*5.75,.23)
-  const canal=s.d>=20000&&s.l<0
+  if(lane!==0)return
+  const side=sign(local)
+  if(forecourt(d,origin,side))return
+  if(d%40===10&&gap>12)post(d,origin+side*5.75,.23)
+  const canal=!origin&&s.d>=4800&&s.l<0
   if(canal&&abs(s.d-j)>6){
     if(s.l> -15)push(1,0,halfX-7.45-s.l)
-  }else if(sights.some(([at])=>d>at-28&&d<at+205)){
+  }else if(sights.some(([at],id)=>origin===sightIslands[id]&&d>at-28&&d<at+205)){
     if(gap>=20){
-      for(let k=-8;k<10;k+=4)post(d+k,side*5.21)
-      post(d,side*9.3,1.45)
-    }else post(d+sign(d-junction(d))*6.2,side*10,1.55)
+      for(let k=-8;k<10;k+=4)post(d+k,origin+side*5.21)
+      post(d,origin+side*9.3,1.45)
+    }else post(d+sign(d-junction(d))*6.2,origin+side*10,1.55)
   }
 }
 
 // Free drives continue in the return lane. Keep timed finishes separate.
 export function turnAtShore(s){
-  const end=s.d>=LENGTH-2.5
-  if(end&&cos(s.yaw)<.05)return
-  if(!end&&s.d>2.5)return
-  if(!end&&cos(s.yaw)>=-.05)return
-  s.d=end?LENGTH-9:9
+  const {from,to}=islandAt(s.l)
+  const end=s.d>=to-2.5
+  if(end&&cos(s.yaw)<.05&&s.d<to)return
+  if(!end&&s.d>from+2.5)return
+  if(!end&&cos(s.yaw)>=-.05&&s.d>=from)return
+  s.d=end?to-9:from+9
   s.yaw=s.camYaw=end?Math.PI:0
   const lane=avenueAt(s.l)
   s.l=lane+(s.pair?.host?-1.8:1.8)*(end?-1:1)

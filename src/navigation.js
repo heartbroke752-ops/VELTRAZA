@@ -1,4 +1,4 @@
-import {milan} from './city-route.js'
+import {milan,islandAt} from './city-route.js'
 import {clamp,roadPoint,heading,LENGTH,STAGE,CHUNK} from './route.js'
 
 const TAU=Math.PI*2
@@ -84,7 +84,7 @@ export function compass(canvas,chart){
       c.fillStyle='#12272a';c.strokeStyle='#a5fbff';c.lineWidth=1.48;c.fill();c.stroke()
     }
     if(k-d<598){
-      const [x,y]=projection(k)
+      const [x,y]=projection(k,milan?(s.destination!=null?s.destinationLane||0:islandAt(s.l).x):0)
       c.save();c.translate(x,y);c.rotate(Math.PI/4)
       c.fillStyle='#11191e';c.fillRect(-6,-6,12,12)
       c.fillStyle=k===LENGTH?'white':gold;c.fillRect(-4.4,-4.4,8.8,8.8)

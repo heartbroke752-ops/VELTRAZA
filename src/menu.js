@@ -1,5 +1,5 @@
 import {atlasMarkup,bindAtlas,project} from './atlas.js'
-import {milan} from './city-route.js'
+import {milan,islandAt,sightIslands} from './city-route.js'
 import {groups,preferenceRows,touchLabels,adjustVolume,lockReason} from './settings.js'
 import {qualityNames} from './fidelity.js'
 import {difficultyNames} from './race.js'
@@ -90,7 +90,7 @@ export class Menu {
     this.app.invalidate()
   }
   show(page,select=0){
-    if(page==='route'&&this.page!=='route'){this.mark=null;this.atlasView=null}
+    if(page==='route'&&this.page!=='route'){this.mark=null;this.markLane=this.app.state.destinationLane||0;this.atlasView=null}
     this.app.clearInput()
     this.app.audio.paused(true)
     this.gesture.clear()
@@ -228,17 +228,17 @@ export class Menu {
       return
     }
     if(this.page==='route'){
-      body='<div class="stack"><div class="kicker">'+(milan?'Milano':'Eagle Summit')+' &nbsp; / &nbsp; '+km(24)+'</div><canvas id="routeMap" width="'+MAP_W+'" height="'+MAP_H+'" aria-label="Route map. Tap the road to mark a destination."></canvas>'+
+      body='<div class="stack"><div class="kicker">'+(milan?'Milano':'Eagle Summit')+' &nbsp; / &nbsp; '+km(LENGTH/1000)+'</div><canvas id="routeMap" width="'+MAP_W+'" height="'+MAP_H+'" aria-label="Route map. Tap the road to mark a destination."></canvas>'+
        (event?'':'<div class="detail" id="mapStatus">'+this.mapStatus()+'</div>'+
          (this.markAt()!=null?row('mapGo','Drive there','pin')+row('mapJump','Jump there now','resume'):'')+
          (s.destination!=null?row('mapClear','Remove destination','restart'):''))+bookmark+
        (event?'':row('lookouts','Scenic starts','view',icon('arrow',15)))+
-       sections.map((v,i)=>row('sector-'+i,v.name,'#0'+(i+1),km(i*4))).join('')+
+       sections.map((v,i)=>row('sector-'+i,v.name,'#0'+(i+1),km(i*STAGE/1000))).join('')+
        '<p class="detail">'+(event?'Finish or leave the event to start from a different section.':'Tap the road, or use left and right, to move the flag. Choose a section below to start a new drive there.')+'</p></div>'
       footer=backHint
     }
     if(this.page==='lookouts'){
-      body='<div class="stack"><div class="kicker">'+(milan?'Milano':'Eagle Summit')+' &nbsp; / &nbsp; '+km(24)+'</div>'+
+      body='<div class="stack"><div class="kicker">'+(milan?'Milano':'Eagle Summit')+' &nbsp; / &nbsp; '+km(LENGTH/1000)+'</div>'+
         lookouts.map(({d,name},i)=>row('site-'+i,name,'#'+String(i+1).padStart(2,'0'),km(d/1000))).join('')+'</div>'
       footer=backHint
     }
@@ -249,20 +249,20 @@ export class Menu {
       footer=backHint
     }
     if(this.page==='race'){
-      body='<div class="stack"><div class="kicker">'+(milan?'Milano':'Eagle Summit')+' &nbsp; / &nbsp; '+km(24)+'</div><div class="subhead">Six cars to '+finishName+'</div>'+
+      body='<div class="stack"><div class="kicker">'+(milan?'Milano':'Eagle Summit')+' &nbsp; / &nbsp; '+km(LENGTH/1000)+'</div><div class="subhead">Six cars to '+finishName+'</div>'+
         '<div class="detail">Start on throttle. The first car across the line wins. Watch for wet braking zones and slower cars in the tunnels.</div>'+
         raceTable(s,p)+row('raceNow','Start race','chequers')+adjust('set-difficulty','Difficulty',difficultyNames[p.difficulty])+row('back','Back','left')+'</div>'
       footer=backHint
     }
     if(this.page==='standings'){
-      body='<div class="stack"><div class="kicker">'+difficultyNames[s.race.difficulty]+' &nbsp; / &nbsp; '+km(24)+'</div><div class="subhead">'+(s.finished?raceResult(s):timeStr(s.timing))+'</div>'+
+      body='<div class="stack"><div class="kicker">'+difficultyNames[s.race.difficulty]+' &nbsp; / &nbsp; '+km(LENGTH/1000)+'</div><div class="subhead">'+(s.finished?raceResult(s):timeStr(s.timing))+'</div>'+
         raceTable(s,p)+row('back','Back','left')+'</div>'
       footer=backHint
     }
     if(['restart','trial','endTrial','endRace','travel','bookmark'].includes(this.page)){
       const message={
         restart:['Back to the start','This will restart the entire route.','Restart','restartNow'],
-        trial:['One road. Six sectors.','Drive all '+km(24)+' to '+finishName+' against the clock. Traffic and cruise are off. Impacts and recoveries add time. The clock starts on throttle.','Start time trial','trialNow'],
+        trial:['One road. Six sectors.','Drive all '+km(LENGTH/1000)+' to '+finishName+' against the clock. Traffic and cruise are off. Impacts and recoveries add time. The clock starts on throttle.','Start time trial','trialNow'],
         endRace:['Switch to free drive','End this race and continue from here in a repaired car.','Leave race','endRaceNow'],
         endTrial:['Switch to free drive','End this attempt and continue driving from here.','Leave time trial','endTrialNow'],
         bookmark:[sections[Math.floor(mark/STAGE)].name,'Pick up at '+km(mark/1000)+' in the '+car.name+'. You’ll start parked with a repaired car.','Continue drive','bookmarkNow'],
@@ -283,7 +283,7 @@ export class Menu {
     if(this.page==='finish'&&s.competing){
       const h=s.race.place===1?'Winner':s.race.place+' of '+s.race.total
       labelsMap.finish=h
-      body='<div class="stack"><div class="kicker">'+difficultyNames[s.race.difficulty]+' &nbsp; / &nbsp; '+finishName+' &nbsp; / &nbsp; '+km(24)+'</div>'+
+      body='<div class="stack"><div class="kicker">'+difficultyNames[s.race.difficulty]+' &nbsp; / &nbsp; '+finishName+' &nbsp; / &nbsp; '+km(LENGTH/1000)+'</div>'+
         '<div class="subhead">'+timeStr(s.timing)+(s.race.place>1?' &nbsp; <small>+'+s.race.leaderGapTime.toFixed(3)+' s</small>':'')+'</div>'+
         raceTable(s,p)+row('restartNow','Race again','restart')+times+row('freeNow','Free drive','road')+row('photo','Photo mode','photo')+'</div>'
       footer=hints(['select','Select','Enter'])
@@ -320,6 +320,7 @@ export class Menu {
     const s=this.app.state,flag=this.markAt()
     if(flag==null)return milan?'Turn at the zebra crossings to explore both avenues. Tap the main road to set a flag.':'Tap the road, or use left and right, to choose a destination'
     const away=flag-s.d
+    if(milan)return islandAt(this.markLane).name+' · '+(Math.hypot(away,this.markLane-s.l)/1000).toFixed(1)+' km'
     const scale=this.app.prefs.imperial?.621371:1
     return 'Flag is '+(Math.abs(away)/1000*scale).toFixed(1)+(this.app.prefs.imperial?' mi ':' km ')+
       (away<0?'behind you':'ahead')
@@ -433,7 +434,7 @@ export class Menu {
       }else if(this.page==='lobby'&&['duo-car','duo-sector'].includes(this.items[this.index]?.dataset.action))this.act('select',right?1:-1)
       else if(this.page==='route'&&!(s.racing||s.competing)){
         this.mark=clampMark((this.markAt()??s.d)+(right?MARK_STEP:-MARK_STEP))
-        if(this.atlas)this.atlasView.center=project(this.mark)
+        if(this.atlas){this.atlasView.overview=false;this.atlasView.zoom=1;this.markLane=0;this.atlasView.center=project(this.mark)}
         this.placed()
       }
       else if(this.page==='settings'||this.page==='workshop'&&this.items[this.index]?.dataset.action!=='factory')this.act('select',right?1:-1)
@@ -504,7 +505,12 @@ export class Menu {
       const flag=this.markAt()
       if(flag==null&&name!=='mapClear')return
       if(name==='mapClear'){s.destination=this.mark=null;this.build();return}
-      if(name==='mapJump'){s.destination=null;app.restart(flag,'drive');return}
+      if(name==='mapJump'){
+        s.destination=null;app.restart(flag,'drive')
+        if(milan){s.l=this.markLane+1.38;s.cityStream=false;s.updateTraffic(0)}
+        return
+      }
+      if(milan)s.destinationLane=this.markLane
       s.destination=flag
       this.close()
       app.hud.toast(flag<s.d?'Destination is behind you: turn round':'Destination set',2.6)
@@ -549,7 +555,10 @@ export class Menu {
     }
     if(name==='siteNow'){
       const site=lookouts[this.site]
-      if(site&&this.page==='viewpoint')app.restart(site.d,'drive')
+      if(site&&this.page==='viewpoint'){
+        app.restart(site.d,'drive')
+        if(milan){s.l=sightIslands[this.site]+1.38;s.destination=null;s.cityStream=false;s.updateTraffic(0)}
+      }
       return
     }
     if(name.startsWith('sector-')){

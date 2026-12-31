@@ -1,9 +1,9 @@
-import {milan,districts} from './city-route.js'
+import {milan,districts,cityLength} from './city-route.js'
 import {Vector3, MathUtils} from 'three'
 export const {clamp,lerp}=MathUtils
 export const mix=lerp
 export const TAU=Math.PI*2
-export const LENGTH=24000, STAGE=4000, CHUNK=80, PAVE=4.25, RAIL=4.68
+export const LENGTH=milan?cityLength:24000, STAGE=LENGTH/6, CHUNK=80, PAVE=4.25, RAIL=4.68
 export const sections=milan?districts.map((name,i)=>({name,label:'Milano',start:i*STAGE})):[
   {name:'Silverlake',label:'Lakeside',start:0},
   {name:'Pinewood Forest',label:'Old forest',start:4000},
@@ -100,7 +100,7 @@ function buildPath(){
     Y[i]=sampleSpline(elevation,d,hi)+1.55*Math.sin(.019*d+.16)+.8*Math.sin(.0083*d+.51)+.117*Math.sin(d*.047)
     if(milan){
       // Keep the inside shoreline regular even at the tightest bend.
-      A[i]=.28*Math.sin(d*.0016)+.043*Math.sin(d*.0045)
+      A[i]=.108*Math.sin(d*.00094)+.016*Math.sin(d*.0021)
       Y[i]=3
     }
     if(i>0){

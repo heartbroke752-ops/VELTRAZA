@@ -1,10 +1,10 @@
-import {avenue,avenues,blockLength,firstJunction,lastJunction} from './city-route.js'
+import {islandAt,allLanes,avenue,avenues,blockLength,firstJunction,lastJunction} from './city-route.js'
 import {clamp,curve,heading,random,LENGTH} from './route.js'
 
-const lanes=avenues.flatMap(a=>a===avenue?[a+2]:a===-avenue?[a-2]:[a-2,a+2])
+const lanes=allLanes.flatMap(a=>a===avenue?[a+2]:a===-avenue?[a-2]:[a-2,a+2])
 const {abs,min,max,sin,cos,PI,sqrt}=Math
 const wrap=(v,n)=>((v%n)+n)%n
-// Adjacent intersections have offset cycles. Each row gives its three
+// Adjacent intersections have offset cycles. Each row gives its
 // crossings the same phase so drivers can traverse the short blocks.
 export function phase(j,time){
   return wrap(time+4-(j-firstJunction)/blockLength*7,48)
@@ -82,7 +82,8 @@ function maintain(s,create){
   }
   for(const lane of lanes){
     if(abs(lane-s.l)>225)continue
-    const sign=avenues.includes(lane-2)?1:-1
+    const sign=allLanes.includes(lane-2)?1:-1
+    const {from,to}=islandAt(lane)
     let low=Infinity,high=-Infinity
     for(const t of list)if(t.lane===lane){
       low=min(low,t.d);high=max(high,t.d)
@@ -91,7 +92,7 @@ function maintain(s,create){
     function spawn(d){
       const j=firstJunction+Math.round((d-firstJunction)/blockLength)*blockLength
       if(abs(d-j)<14)d=j-sign*14
-      if(abs(d-s.d)<17||d<3||d>LENGTH-3)return
+      if(abs(d-s.d)<17||d<from+3||d>to-3)return
       const t=create(rng,d,sign)
       t.lane=t.l=lane;t.desired=10+rng()*3.6;t.speed=0
       list.push(t)
@@ -101,12 +102,12 @@ function maintain(s,create){
       spawn(low)
     }
     // Refill both ends so fast players never outrun the stream.
-    while(low>s.d-315&&low>80){
-      low=max(5,low-82-rng()*45)
+    while(low>s.d-315&&low>from+80){
+      low=max(from+5,low-82-rng()*45)
       spawn(low)
     }
-    while(high<s.d+315&&high<LENGTH-80){
-      high=min(LENGTH-5,high+82+rng()*45)
+    while(high<s.d+315&&high<to-80){
+      high=min(to-5,high+82+rng()*45)
       spawn(high)
     }
   }
@@ -160,7 +161,7 @@ export function updateCity(s,dt,create){
         locate(t)
       }else{
         t.d+=travel*t.sign/(1-t.l*curve(t.d))
-        if(t.d<4||t.d>LENGTH-4){t.active=false;continue}
+        if(t.d<islandAt(t.l).from+4||t.d>islandAt(t.l).to-4){t.active=false;continue}
         t.l+=(t.lane-t.l)*min(1,dt*2);t.yaw*=max(0,1-dt*3)
       }
       const da=heading(t.d)+t.yaw+(t.sign<0?PI:0)-old

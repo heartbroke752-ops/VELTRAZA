@@ -1,9 +1,9 @@
 import {roadPoint,heading,LENGTH,sections,clamp} from './route.js'
-import {avenues,coast,shore,firstJunction,lastJunction,blockLength,sights} from './city-route.js'
+import {headland,islands,spacing,islandAt,avenueAt,bridge,sightIslands,highlights,sightOffsets,channel,waterways,bankAt,avenues,coast,shore,firstJunction,lastJunction,blockLength,sights} from './city-route.js'
 import {clampMark} from './world-map.js'
 
 // Rotate the actual road survey into landscape orientation, without folding it.
-const angle=1.16,c=Math.cos(angle),s=Math.sin(angle)
+const angle=.22,c=Math.cos(angle),s=Math.sin(angle)
 export function project(d,l=0){
   const {x,z}=roadPoint(d,l)
   return [x*c-z*s,x*s+z*c]
@@ -23,81 +23,137 @@ export function atlasMarkup(menu,bookmark,event){
   const button=(id,label)=>'<button data-action="'+id+'">'+label+'</button>'
   const flag=!event&&menu.markAt()!=null
   return '<canvas id="routeMap" aria-label="Milan street map"></canvas>'+
-    '<header><b>MILANO</b><span>'+sections[Math.min(5,Math.floor(menu.app.state.d/4000))].name+'</span></header>'+
+    '<header><b>LAGUNA</b><span>'+islandAt(menu.app.state.l).name+'</span></header>'+
     '<aside>'+(!event?'<details><summary>Locations</summary><nav>'+button('beach','Lido beach')+button('lookouts','Scenic starts')+sections.map((v,i)=>button('sector-'+i,v.name)).join('')+(bookmark?button('bookmark','Saved drive'):'')+'</nav></details>':'')+button('back','Close ×')+'</aside>'+
-    '<section><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="homeMap" aria-label="Center on car">◎</button></section>'+
+    '<div class="monuments"><strong>LANDMARKS</strong>'+highlights.map((id,n)=>'<button data-action="site-'+id+'" '+(event?'disabled':'')+'><i>0'+(n+1)+'</i>'+sights[id][1]+'</button>').join('')+'</div>'+
+    '<section><button id="overview" aria-label="Entire city">▦</button><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="homeMap" aria-label="Center on car">◎</button></section>'+
     '<footer><span id="mapStatus"></span>'+(flag?button('mapGo','Drive there')+button('mapJump','Jump there')+button('mapClear','Clear'):'')+'</footer>'
 }
 export function bindAtlas(menu,canvas){
   const state=menu.app.state,event=state.racing||state.competing
-  const ctx=canvas.getContext('2d'),root=menu.root
+  const ctx=canvas.getContext('2d',{willReadFrequently:true}),root=menu.root
   let w,h,k,x,y
-  const view=menu.atlasView??={zoom:1,center:project(clamp(state.d+82,0,LENGTH),state.l)}
+  const pins=[]
+  const view=menu.atlasView??={zoom:.032,overview:true,center:project(LENGTH/2,0)}
   const screen=(d,l)=>{const [a,b]=project(d,l);return [x+a*k,y+b*k]}
   function paint(){
     w=canvas.clientWidth;h=canvas.clientHeight
     const ratio=Math.min(2,devicePixelRatio)
     canvas.width=w*ratio;canvas.height=h*ratio
-    k=Math.min(w/448,h/318)*view.zoom
+    const base=Math.min(w/448,h/318)
+    if(view.overview){
+      const left=w<520?0:w<701?130:198
+      view.zoom=Math.min((w-left-35)/7900,(h-108)/7100)/base
+      view.center=project(LENGTH/2,0)
+      view.center[0]-=left/(base*view.zoom*2)
+      if(w<520)view.center[1]+=24/(base*view.zoom)
+    }
+    k=base*view.zoom
     x=w/2-view.center[0]*k;y=h/2-view.center[1]*k
     ctx.setTransform(ratio,0,0,ratio,0,0)
     const flag=event?null:menu.markAt()
-    root.querySelector('#mapStatus').textContent=event?'Event in progress':flag==null?'Drag to pan   ·   Tap to mark the main avenue':menu.mapStatus()
+    root.querySelector('#mapStatus').textContent=event?'Event in progress':flag==null?'Drag to pan   ·   Tap a street to set a waypoint':menu.mapStatus()
     ctx.beginPath()
     for(let a=x%64;a<w;a+=64){ctx.moveTo(a,0);ctx.lineTo(a,h)}
     for(let b=y%64;b<h;b+=64){ctx.moveTo(0,b);ctx.lineTo(w,b)}
     ctx.strokeStyle='#cbe3ed0b';ctx.stroke()
     ctx.save()
     ctx.translate(x,y);ctx.scale(k,k)
+    ctx.fillStyle='#153c51'
+    ctx.fillRect(-20000,-20000,40000,40000)
     const mid=nearest(...view.center),range=Math.hypot(w,h)/k+300
-    const lo=Math.max(0,Math.floor((mid-range)/20)*20),hi=Math.min(LENGTH,mid+range)
+
+    const step=k<.3?80:10
     const path=new Path2D(),main=new Path2D()
     function line(p,a,b,l){
       p.moveTo(...project(a,l))
-      for(let d=a+10;d<b;d+=10)p.lineTo(...project(d,l))
+      for(let d=a+step;d<b;d+=step)p.lineTo(...project(d,l))
       p.lineTo(...project(b,l))
     }
-    for(const l of avenues)line(l?path:main,lo,hi,l)
+    for(const {x:origin,from,to} of islands){
+    const lo=Math.max(from,Math.floor((mid-range)/20)*20),hi=Math.min(to,mid+range)
+    if(hi<=lo)continue
+    for(const dir of [-1,1]){
+      const end=dir<0?from:to
+      ctx.beginPath()
+      for(let l=-shore;l<=shore;l+=25)ctx.lineTo(...project(end+dir*headland(l,origin,dir),origin+l))
+      ctx.closePath()
+      ctx.fillStyle='#648251';ctx.fill()
+      ctx.strokeStyle='#c8ad78';ctx.lineWidth=14;ctx.stroke()
+    }
+    for(const l of avenues)line(l?path:main,lo,hi,l+origin)
     for(let j=firstJunction;j<=lastJunction;j+=blockLength){
       if(j<lo||j>hi)continue
-      path.moveTo(...project(j,-coast));path.lineTo(...project(j,coast))
+      path.moveTo(...project(j,origin-coast));path.lineTo(...project(j,origin+(bridge(j,origin)?spacing-coast:coast)))
     }
     // Draw the beaches and open sea beneath the road network.
     for(const side of [-1,1]){
-      for(const [edge,outer,color] of [[shore,shore+range*1.5,'#123b51'],[582,shore,'#a5926a'],[coast+7,582,'#566764']]){
+      for(const [edge,outer,color] of [[0,coast+7,k<.32?'#9e6955':'#263638'],[582,shore,'#a5926a'],[coast+7,582,'#566764']]){
         ctx.beginPath()
-        for(let d=lo;d<hi;d+=20)ctx.lineTo(...project(d,side*edge))
-        ctx.lineTo(...project(hi,side*edge))
-        for(let d=hi;d>lo;d-=20)ctx.lineTo(...project(d,side*outer))
-        ctx.lineTo(...project(lo,side*outer));ctx.closePath();ctx.fillStyle=color;ctx.fill()
+        for(let d=lo;d<hi;d+=20)ctx.lineTo(...project(d,origin+side*edge))
+        ctx.lineTo(...project(hi,origin+side*edge))
+        for(let d=hi;d>lo;d-=20)ctx.lineTo(...project(d,origin+side*outer))
+        ctx.lineTo(...project(lo,origin+side*outer));ctx.closePath();ctx.fillStyle=color;ctx.fill()
       }
+    }
+    ctx.lineWidth=22;ctx.strokeStyle='#196780'
+    for(const l of waterways){
+      ctx.beginPath()
+      for(let d=lo;d<=hi;d+=10)ctx.lineTo(...project(d,origin+bankAt(d,l)))
+      ctx.stroke()
+    }
+    ctx.fillStyle='#174b63'
+    for(let d=Math.floor(lo/80)*80;d<hi;d+=80)if(channel(d,origin)){
+      ctx.beginPath()
+      for(const [z,l] of [[0,-shore],[0,shore],[80,shore],[80,-shore]])ctx.lineTo(...project(d+z,origin+l))
+      ctx.fill()
     }
     // Stylised building footprints follow each block's tangent.
     if(k>.32)for(let d=lo;d<hi;d+=20){
+      if(channel(d+10,origin))continue
       if(Math.abs(d+10-firstJunction)%blockLength<=10||Math.abs(d+10-firstJunction)%blockLength>=blockLength-10)continue
-      ctx.save();ctx.translate(...project(d+10));ctx.rotate(angle+heading(d+10))
+      ctx.save();ctx.translate(...project(d+10,origin));ctx.rotate(angle+heading(d+10))
       for(const side of [-1,1])for(let i=0;i<7;i++){
         if(i===4)continue
         const v=(d/10+i*7+side*3+8)%11
-        ctx.fillStyle=i===2?'#263e39':v<4?'#3e494e':'#343e44'
+        ctx.fillStyle=i===2?'#315347':v<4?'#895e50':'#674c45'
         ctx.fillRect(side*(12+i*19),-8,side*(13+v%5),16)
       }
       for(const side of [-1,1])for(const l of [216,276,378,436,538]){
-        ctx.fillStyle='#404d50';ctx.fillRect(side*l,-8,side*16,16)
+        ctx.fillStyle='#896556';ctx.fillRect(side*l,-8,side*16,16)
       }
       ctx.restore()
+    }
     }
     function stroke(p,color,width){
       ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke(p)
     }
     ctx.lineJoin=ctx.lineCap='round'
-    const unit=Math.max(1,1/k)
+    const unit=Math.max(1,Math.min(1.55,1/k))
     stroke(path,'#101619',11*unit);stroke(main,'#101619',14*unit)
     stroke(path,'#98a4aa',7*unit);stroke(main,'#e6ecea',10*unit)
     if(k>.6)stroke(main,'#84949a',.85)
     if(flag!=null){
       const route=new Path2D()
-      line(route,Math.min(flag,state.d),Math.max(flag,state.d),0)
+      let lane=avenueAt(state.l),at=state.d
+      const target=menu.markLane||0
+      const move=d=>{
+        line(route,Math.min(at,d),Math.max(at,d),lane)
+        at=d
+      }
+      function cross(next,link){
+        let pick,cost=Infinity
+        for(let j=firstJunction;j<=lastJunction;j+=blockLength){
+          const {from,to}=islandAt(lane)
+          if(j<from||j>=to||link&&!bridge(j,Math.min(islandAt(lane).x,islandAt(next).x)))continue
+          const score=Math.abs(j-at)*1.1+Math.abs(j-flag)
+          if(score<cost){pick=j;cost=score}
+        }
+        move(pick);route.moveTo(...project(pick,lane));route.lineTo(...project(pick,next));lane=next
+      }
+      while(islandAt(lane)!==islandAt(target))cross(islandAt(lane).x+Math.sign(target-lane)*spacing,true)
+      if(lane!==target)cross(target,false)
+      move(flag)
       stroke(route,'#7438cf',7*unit);stroke(route,'#c18aff',4*unit)
     }
     ctx.restore()
@@ -109,17 +165,21 @@ export function bindAtlas(menu,canvas){
       ctx.lineWidth=4;ctx.strokeStyle='#10171d';ctx.strokeText(name,a,b)
       ctx.fillStyle=color;ctx.fillText(name,a,b)
     }
-    for(const side of [-1,1]){
-      const [u,v]=screen(mid,side*604)
+    if(k>.24)for(const side of [-1,1]){
+      const [u,v]=screen(mid,islandAt(state.l).x+side*604)
       label(u,v,'L I D O   B E A C H','#fff8da')
     }
-    for(const [d,name] of sights){
-      const [a,b]=screen(d,-38)
+    pins.length=0
+    for(const [id,[d,name]] of sights.entries()){
+      if(k<.22&&!highlights.includes(id))continue
+      const [a,b]=screen(d+105,sightIslands[id]+sightOffsets[id])
+      if(a<0||a>w||b<0||b>h)continue
+      pins.push({a,b,id,width:name.length*3.25})
       dot(a,b,9,'#161c22');dot(a,b,5,'#ffcd32')
-      label(a,b-16,name,'#fff4ce')
+      label(a,b-16,w<700&&k<.055?'0'+(highlights.indexOf(id)+1):name,'#fff4ce')
     }
     if(flag!=null){
-      const [a,b]=screen(flag,0)
+      const [a,b]=screen(flag,menu.markLane||0)
       dot(a,b,10,'#171320');dot(a,b,7,'#c18aff')
       label(a,b-16,'WAYPOINT','#e3caff')
     }
@@ -141,8 +201,9 @@ export function bindAtlas(menu,canvas){
   const pointers=new Map()
   let moved=false,last
   function zoom(f,a=w/2,b=h/2){
+    view.overview=false
     const old=view.zoom
-    view.zoom=clamp(old*f,.12,3.4)
+    view.zoom=clamp(old*f,.011,3.4)
     view.center[0]+=(a-w/2)/k*(1-old/view.zoom)
     view.center[1]+=(b-h/2)/k*(1-old/view.zoom)
     paint()
@@ -159,7 +220,7 @@ export function bindAtlas(menu,canvas){
     if(!p)return
     const dx=e.clientX-p[0],dy=e.clientY-p[1]
     if(!moved&&Math.hypot(dx,dy)<5)return
-    moved=true;pointers.set(e.pointerId,[e.clientX,e.clientY])
+    view.overview=false;moved=true;pointers.set(e.pointerId,[e.clientX,e.clientY])
     if(pointers.size===2){
       const [[a,b],[u,v]]=pointers.values(),dist=Math.hypot(a-u,b-v)
       if(last)zoom(dist/last,(a+u)/2,(b+v)/2)
@@ -172,16 +233,22 @@ export function bindAtlas(menu,canvas){
   canvas.onpointerup=e=>{
     pointers.delete(e.pointerId)
     if(!moved&&!event){
+      const pin=pins.find(({a,b,width})=>Math.hypot(e.clientX-a,e.clientY-b)<15||Math.abs(e.clientX-a)<width&&Math.abs(e.clientY-b+20)<10)
+      if(pin){menu.act('site-'+pin.id);return}
       const d=nearest((e.clientX-x)/k,(e.clientY-y)/k)
-      const [a,b]=screen(d,0)
-      if(Math.hypot(a-e.clientX,b-e.clientY)>k*(shore+15)+12)return
-      menu.mark=d
+      const [a,b]=screen(d,0),turn=heading(d)+angle
+      const l=((e.clientX-a)*Math.cos(turn)+(e.clientY-b)*Math.sin(turn))/k
+      const island=islandAt(l)
+      if(Math.abs(l-island.x)>shore||d<island.from||d>=island.to)return
+      menu.markLane=avenueAt(l)
+      menu.mark=clamp(d,island.from+6,island.to-8)
       menu.placed()
     }
   }
   root.querySelector('#plus').onclick=()=>zoom(1.4)
   root.querySelector('#minus').onclick=()=>zoom(1/1.4)
-  root.querySelector('#homeMap').onclick=()=>{view.center=project(state.d,state.l);view.zoom=1;paint()}
+  root.querySelector('#overview').onclick=()=>{view.overview=true;paint()}
+  root.querySelector('#homeMap').onclick=()=>{view.overview=false;view.center=project(state.d,state.l);view.zoom=1;paint()}
   const observer=new ResizeObserver(paint)
   observer.observe(canvas)
   paint()

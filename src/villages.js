@@ -45,6 +45,11 @@ function villageSurface(u,atlas,shelter){
           p.z+=edge*.103*(sin(phase)+.154*sin(phase*3.1));
           p.y+=edge*.032*cos(phase*2.);
         }
+        #ifdef USE_INSTANCING
+          p=(instanceMatrix*vec4(p,1.)).xyz;
+          N=normalize(mat3(instanceMatrix)*N);
+          Tint*=instanceColor;
+        #endif
         P=(modelMatrix*vec4(p,1.)).xyz;
         gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.));
       }`,
@@ -220,7 +225,7 @@ class StreetBlock {
     // Only the active approaches need curb and paving vertices. Keep the
     // full-route CPU data to plot transforms, lamp positions and cable runs.
     const deck={start:this.start,end:this.end,faces:surfaces,surface:this.surface}
-    for(const side of [-1,1])yield* paving(deck,side,this)
+    if(!this.standalone)for(const side of [-1,1])yield* paving(deck,side,this)
     const parts=[]
     for(const obj of this.items){
       if(!near&&closeOnly.has(obj.id))continue
@@ -574,7 +579,7 @@ function roadside(start,end,id){
   return blocks
 }
 
-export async function loadVillages(u,renderer,images){
+export async function loadVillages(u,renderer,images,city=false){
   const [buffer,atlas]=await Promise.all([
     binary('./models/villages.bin').then(r=>{
       if(!r.ok)throw new Error('Village models unavailable')
@@ -582,6 +587,7 @@ export async function loadVillages(u,renderer,images){
     }),materialImage('villages.webp',images)
   ])
   const {kit,ao}=await unpack(buffer)
+  if(city)return cityKit(kit,villageSurface(u,atlas,streetShadows([],ao)))
   const blocks=towns.flatMap(([a,b],i)=>roadside(a,b,i))
   const shelter=streetShadows(blocks,ao)
   const plots=[]
@@ -692,4 +698,46 @@ function streetShadows(blocks,pixels){
   tex.minFilter=tex.magFilter=T.LinearFilter
   tex.name='Façade & pavement occlusion';tex.needsUpdate=true
   return tex
+}
+
+// Build each original model once per detail level, then share its buffers
+// across all visible streets. No pavement from the mountain road is imported.
+function cityKit(kit,material){
+  const names=Object.keys(widths),root=new T.Group(),pool=new Map()
+  const matrix=new T.Matrix4(),scale=new V(),color=new T.Color()
+  function batch(id,near){
+    const key=id+(near?'':'.far')
+    if(pool.has(key))return pool.get(key)
+    const block=new StreetBlock(0,0)
+    block.standalone=true
+    block.object(id,0,0,0,0)
+    block.prepare(kit,near,Infinity)
+    const mesh=new T.InstancedMesh(block.staging.ready,material,96)
+    mesh.frustumCulled=false;mesh.count=0
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    root.add(mesh);pool.set(key,mesh)
+    return mesh
+  }
+  let lastD=-Infinity,lastL=-Infinity
+  function update(chunks,s){
+    if(Math.hypot(s.d-lastD,s.l-lastL)<3)return
+    lastD=s.d;lastL=s.l
+    for(const mesh of pool.values())mesh.count=0
+    for(const g of chunks.values())for(const {d,l,front,n} of g.userData.plots||[]){
+      const distance=Math.hypot((d-s.d)*(1-l*curve(d)),l-s.l)
+      if(distance>268)continue
+      const id=names[n%names.length],mesh=batch(id,distance<51)
+      const slot=mesh.count++
+      const width=Math.min(18,17.7*(1-l*curve(d)))
+      scale.set(width/widths[id],.92+.09*(n%5),1.15)
+      matrix.makeRotationY(-sideHeading(d,front)).scale(scale).setPosition(roadPoint(d,l,.065))
+      mesh.setMatrixAt(slot,matrix)
+      mesh.setColorAt(slot,color.fromArray(tintOptions[(n+Math.floor(n/18))%tintOptions.length]))
+    }
+    for(const mesh of pool.values()){
+      mesh.visible=mesh.count>0
+      if(mesh.visible){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true}
+    }
+  }
+  return {root,update}
 }

@@ -1,5 +1,5 @@
-import {milan,sights,avenues,coast,junction} from './city-route.js'
-import {CHUNK,roadPoint,groundPoint,creekWidth,creeks,bridges,tunnels,ranges} from './route.js'
+import {islands,bridge,spacing,sightIslands,channel,waterways,bankAt,sightOffsets,milan,sights,avenues,coast,junction} from './city-route.js'
+import {roadPoint as world,CHUNK,roadPoint,groundPoint,creekWidth,creeks,bridges,tunnels,ranges} from './route.js'
 import {cuts} from './scatter.js'
 
 const {min,max,ceil,sign}=Math
@@ -93,9 +93,27 @@ export class Chart{
     if(milan){
       c.save()
       c.rotate(-a);c.scale(scale,scale);c.translate(-pos.x,-pos.z)
+      for(const {x,from,to} of islands){
+      const roadPoint=(d,l=0)=>world(d,l+x)
       for(let k=lo;k<=hi;k++){
         const start=k*CHUNK
-        if(start>=20000){
+        if(start<from||start>=to)continue
+        c.strokeStyle='#479ab9';c.lineWidth=22
+        for(const l of waterways){
+          c.beginPath()
+          for(let d=start;d<=start+80;d+=10){
+            const p=roadPoint(d,bankAt(d,l));c.lineTo(p.x,p.z)
+          }
+          c.stroke()
+        }
+        if(channel(start,x)){
+          c.lineWidth=80;c.beginPath()
+          for(const l of [-625,625]){
+            const p=roadPoint(start+40,l);c.lineTo(p.x,p.z)
+          }
+          c.stroke();continue
+        }
+        if(!x&&start>=4800){
           c.strokeStyle='#58b5d4';c.lineWidth=14;c.beginPath()
           for(let i=0;i<=80;i+=8){
             const p=roadPoint(start+i,-15);c.lineTo(p.x,p.z)
@@ -106,7 +124,7 @@ export class Chart{
         for(const sign of [-1,1])for(let i=0;i<80;i+=20){
           const d=start+i
           if(Math.abs(d+10-junction(d+10))<15||sights.some(([at])=>d>at-28&&d<at+205))continue
-          const x=sign<0&&d>=20000?-31:sign*21
+          const x=sign<0&&d>=4800?-31:sign*21
           const p=roadPoint(d,x),q=roadPoint(d+17,x)
           c.beginPath();c.moveTo(p.x,p.z);c.lineTo(q.x,q.z);c.stroke()
         }
@@ -114,10 +132,10 @@ export class Chart{
       c.lineCap='butt'
       c.strokeStyle='#e5ecf6d9';c.lineWidth=3.6/scale
       c.beginPath()
-      for(const side of avenues)if(side){
-        for(let at=Math.max(0,lo*CHUNK);at<=Math.min(24000,hi*CHUNK);at+=10){
+      for(const side of avenues)if(side||x){
+        for(let at=Math.max(from,lo*CHUNK);at<=Math.min(to,hi*CHUNK);at+=10){
           const point=roadPoint(at,side)
-          if(at===Math.max(0,lo*CHUNK))c.moveTo(point.x,point.z)
+          if(at===Math.max(from,lo*CHUNK))c.moveTo(point.x,point.z)
           else c.lineTo(point.x,point.z)
         }
       }
@@ -126,15 +144,16 @@ export class Chart{
       c.beginPath()
       for(let k=lo;k<=hi;k++){
         const at=k*CHUNK+40
-        if(junction(at)!==at)continue
-        const p=roadPoint(at,-coast),q=roadPoint(at,coast)
+        if(at<from||at>=to||junction(at)!==at)continue
+        const p=roadPoint(at,-coast),q=roadPoint(at,bridge(at,x)?spacing-coast:coast)
         c.moveTo(p.x,p.z);c.lineTo(q.x,q.z)
       }
       c.stroke()
       c.fillStyle='#ffd085'
-      for(const [at] of sights)if(Math.abs(at-d)<840){
-        const p=roadPoint(at+105)
+      for(const [id,[at]] of sights.entries())if(x===sightIslands[id]&&Math.abs(at-d)<840){
+        const p=roadPoint(at+105,sightOffsets[id])
         c.beginPath();c.arc(p.x,p.z,6/scale,0,Math.PI*2);c.fill()
+      }
       }
       c.restore();return
     }

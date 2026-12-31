@@ -1,9 +1,9 @@
 import * as T from 'three'
 import {common} from './light.js'
 import {Batch} from './road.js'
-import {CHUNK,roadPoint,heading,random,stageAt} from './route.js'
+import {CHUNK,roadPoint as world,heading,curve,random,stageAt} from './route.js'
 import {facades} from './milan-detail.js'
-import {sights,avenue,junction,coast,shore,avenues} from './city-route.js'
+import {forecourt,headland,islandAt,cityLength,bridge,spacing,sightIslands,sightOffsets,waterways,bankAt,channel,sights,avenue,junction,coast,shore,avenues} from './city-route.js'
 
 // The block shares materials and textures across all visible streets.
 export function cityMaterial(uniforms){
@@ -86,8 +86,9 @@ const chalk=[.81,.75,.63],marble=[.95,.87,.79],brick=[.51,.156,.077],iron=[.056,
   stone=[.49,.43,.36],shade=[.058,.048,.045],terracotta=[.47,.135,.059]
 const walls=[chalk,[.78,.43,.25],[.86,.68,.41],[.69,.43,.35],[.67,.65,.53],[.59,.66,.63]]
 const tau=Math.PI*2
-export function cityBlock(start,material,forest){
-  const sites=[],b=new Batch(),rng=random(start+83171),zone=stageAt(start)
+export function cityBlock(start,material,forest,origin=0){
+  const roadPoint=(d,l=0,h=0)=>world(d,l+origin,h)
+  const plots=[],sites=[],b=new Batch(),rng=random(start+83171+origin),zone=stageAt(start)
   // x is lateral, z follows the street. Landmarks share a rigid local frame.
   function frame(d,l,a=heading(d)){
     const base=roadPoint(d,l),c=Math.cos(a),s=Math.sin(a)
@@ -119,7 +120,40 @@ export function cityBlock(start,material,forest){
     }
     return {p,box,ring,tree,arch}
   }
-  const canal=zone===5
+  const region=islandAt(origin)
+  for(const dir of [-1,1]){
+    const end=dir<0?region.from:region.to
+    if(start!==(dir<0?end:end-CHUNK))continue
+    const v=(l,t,h)=>roadPoint(end+dir*headland(l,origin,dir)*t,l,h)
+    for(let l=-shore;l<shore;l+=25){
+      b.face(v(l,0,-.04),v(l+25,0,-.04),v(l+25,.94,.03),v(l,.94,.03),green)
+      b.face(v(l,.94,.03),v(l+25,.94,.03),v(l+25,1,-.22),v(l,1,-.22),cream,7)
+      if(l%100===0&&Math.abs(l)<530){
+        const d=end+dir*headland(l,origin,dir)*.52
+        frame(d,l).tree(0,0,0,1.74)
+      }
+    }
+  }
+  const canal=zone===5&&!origin
+  if(channel(start,origin)){
+    // A cut through the island. The asphalt meshes carry on across the water.
+    for(const lane of avenues)for(const side of [-1,1]){
+      for(let d=start;d<start+CHUNK;d+=8){
+        const {box}=frame(d+4,lane+side*6)
+        const length=8.15*(1-(lane+side*6+origin)*curve(d+4))
+        box(0,-.26,0,3,.34,length,stone)
+        box(side*1.24,.08,0,.16,1.22,.18,iron)
+        box(side*1.24,1.22,0,.17,.12,length,iron)
+        box(side*1.24,.61,0,.09,.08,length,iron)
+      }
+    }
+  }else{
+  for(const l of waterways)for(let d=start;d<start+CHUNK;d+=4){
+    if(Math.abs(d+2-junction(d+2))<8)continue
+    const v=(z,x,y)=>roadPoint(d+z,bankAt(d+z,l)+x,y)
+    b.face(v(0,-11,.052),v(0,11,.052),v(4,11,.052),v(4,-11,.052),[.018,.21,.26],4)
+    for(const k of [-11,11])b.face(v(0,k,0),v(0,k,.69),v(4,k,.69),v(4,k,0),stone)
+  }
   for(const side of [-1,1]){
     const water=canal&&side===-1
     for(let d=start;d<start+CHUNK;d+=2){
@@ -145,6 +179,7 @@ export function cityBlock(start,material,forest){
           b.face(p(0,-.081),p(span,-.081),p(span,.086),p(0,.086),chalk)
         }
       }
+      if(junctionGap<6&&bridge(junction(d+1),side>0?origin:origin-spacing))continue
       band(coast+4.58,582,.065,stone,5)
       band(582,616,.01,[.91,.72,.43],7)
       band(616,shore,.01,[.64,.47,.27],7)
@@ -176,9 +211,9 @@ export function cityBlock(start,material,forest){
     }
     for(let d=start+10;d<start+80;d+=20){
       const gap=Math.abs(d-junction(d))
-      const plaza=sights.some(([at])=>d>at-28&&d<at+205)
-      const park=zone===2&&side===-1&&!plaza
-      const modern=zone===3||zone===4
+      const plaza=sights.some(([at],id)=>sightIslands[id]===origin&&d>at-28&&d<at+205)
+      const park=(origin?origin<0&&zone===1:zone===2)&&side===-1&&!plaza
+      const modern=origin?origin===1400&&zone===3:zone===3||zone===4
       const modernBlock=modern&&rng()>.25
       const span=gap<20?7.5:19.85,at=d+(gap<20?Math.sign(d-junction(d))*6.2:0)
       function house(l,front,rich){
@@ -214,14 +249,32 @@ export function cityBlock(start,material,forest){
         }
         if(rich&&gap>=20&&rng()>.26)tree(x*11,0,1,1+rng()*.54)
       }
-      if(!plaza&&!park)house(water?34:21,-1,true)
-      if(!plaza)house(avenue-21,1,false)
+      // Six colourways, varied eaves and shopfront widths from the lake kit.
+      function plot(l,front){
+        const n=Math.floor(d/20)+Math.abs(l)*5+(side>0?7:0)
+        plots.push({d,l:origin+side*l,front:front*side,n:n+Math.abs(origin/100)})
+      }
+      if(!plaza&&!park){
+        if(gap>=20&&(!modern||d%80===10))plot(water?25:13,1)
+        else house(water?34:21,-1,true)
+      }
+      if(!plaza){
+        if(gap>=20&&d%80!==10)plot(83,-1)
+        else house(avenue-21,1,false)
+      }
       if(!plaza&&gap<20){
         const shop=frame(at,side*49)
         shop.box(0,0,0,27,13.98,span,walls[Math.floor(rng()*walls.length)],1)
         shop.box(0,13.98,0,27.65,.43,span+.4,chalk)
       }
-      if(gap>=20)house(avenue+22,-1,false)
+      if(gap>=20){
+        if(d%80===10)house(avenue+22,-1,false)
+        else plot(109,1)
+        for(const l of [250,410,coast]){
+          if(d%40!==10)plot(l-13,-1)
+          if(l!==coast&&d%40!==10)plot(l+13,1)
+        }
+      }
       // Waterfront residences, gardens and striped beach parasols.
       if(gap>=28&&d%40===10){
         for(const lane of [250,410,coast]){
@@ -229,6 +282,12 @@ export function cityBlock(start,material,forest){
           const height=5+((d+lane)%17)
           block.box(0,0,0,32,height,27,walls[(d+lane)%walls.length],1)
           block.box(0,height,0,33,.55,28,terracotta)
+          if((d+lane)%3===0){
+            for(const q of [-10,0,10])block.box(q,height+.5,0,8,3,19,cream,1)
+            block.box(0,height+3.5,0,31,.57,20,iron)
+          }else{
+            for(let k=0;k<3;k++)block.box(0,height+.55+k*.74,0,28-k*7,.76,25-k*5,terracotta)
+          }
           if(lane!==coast){
             const villa=frame(d,side*(lane+27))
             villa.box(0,0,0,24,9,26,chalk,1)
@@ -237,8 +296,8 @@ export function cityBlock(start,material,forest){
         }
       }
       if(d%80===30){
-        for(const lane of [186,337,493])frame(d,side*lane).tree(0,0,0,1.45)
-        for(let i=0;i<3;i++){
+        for(const lane of [199,364,522])frame(d,side*lane).tree(0,0,0,1.45)
+        if(!bridge(junction(d),side>0?origin:origin-spacing))for(let i=0;i<3;i++){
           const tent=frame(d+i*7,side*599)
           tent.ring(0,0,0,.068,2.35,.068,chalk,6)
           tent.ring(0,2.16,0,1.83,.61,0,i===1?chalk:brick,10)
@@ -257,6 +316,7 @@ export function cityBlock(start,material,forest){
         garden.box(0,.085,0,30,.07,21,green)
         for(let j=-1;j<=1;j++)garden.tree(j*6,0,j*5,1.2+rng())
       }
+      if(forecourt(d,origin,side))continue
       if(plaza&&!water&&gap<20){
         const corner=frame(at,side*10)
         corner.tree(0,0,0,1.1)
@@ -296,8 +356,9 @@ export function cityBlock(start,material,forest){
       }
     }
   }
+  }
   // Heritage tram on the piazza siding, away from the active lanes.
-  if(start>=0&&start%4000===0&&zone!==5){
+  if(!origin&&start>=0&&start%960===0&&zone!==5){
     const {box}=frame(start+71,15)
     for(const x of [-.77,.77])box(x,.074,0,.085,.05,42,iron)
     box(0,.25,0,2.55,.46,14,iron)
@@ -311,10 +372,12 @@ export function cityBlock(start,material,forest){
     box(0,.75,-7.13,2.62,.18,.2,iron)
   }
   for(const [i,[at]] of sights.entries()){
-    if(start!==at+80)continue
-    const offset=[-36,31,-43,30,-37,42,48,44][i]
+    if(origin!==sightIslands[i]||start!==at+80)continue
+    const offset=sightOffsets[i]
     const {box,ring,tree,arch}=frame(at+105,offset,i===0?0:heading(at+105)-Math.sign(offset)*(i===6?.04:.25))
-    if(i===0){
+    if(i>=8){
+      monument(i,frame(at+105,offset,heading(at+105)-Math.sign(offset)*.32))
+    }else if(i===0){
       // Candoglia marble, five portals, stepped nave and central lantern.
       for(let j=-2;j<=2;j++){
         const x=j*9,h=30-Math.abs(j)*5
@@ -417,8 +480,17 @@ export function cityBlock(start,material,forest){
       ring(0,25,9,4,8,0,brick,4)
     }
   }
-  if(start===23920){
-    const {box}=frame(24000,0)
+  const crossing=start+40
+  if(junction(crossing)===crossing&&bridge(crossing,origin)){
+    const {box}=frame(crossing,spacing/2)
+    for(const dir of [-1,1]){
+      box(0,-1,dir*6.4,spacing-2*coast-12,1.08,1.42,stone)
+      box(0,.96,dir*6.8,spacing-2*coast-12,.15,.16,iron)
+      for(let k=-30;k<=30;k++)box(k*4,.07,dir*6.8,.15,.98,.15,iron)
+    }
+  }
+  if(!origin&&start===cityLength-80){
+    const {box}=frame(cityLength,0)
     for(const x of [-5.1,5.1])box(x,0,0,.41,6,.41,iron)
     box(0,5.3,0,10.65,.94,.39,iron)
     for(let k=0;k<24;k++)box((k-11.5)*.43,5.34+(k%2)*.43,-.21,.43,.43,.04,marble)
@@ -427,6 +499,7 @@ export function cityBlock(start,material,forest){
   for(const k of ['position','normal','tone','uv'])geo.setAttribute(k,new T.BufferAttribute(packet[k],k==='uv'?2:3))
   geo.setIndex(new T.BufferAttribute(packet.index,1))
   const mesh=new T.Mesh(geo,material)
+  mesh.userData.plots=plots
   mesh.userData.own=true
   mesh.name='Milano '+start
   if(forest&&sites.length)forest.add(mesh,sites)
@@ -441,4 +514,71 @@ export function ocean(material){
   for(const key of ['position','normal','tone','uv'])geo.setAttribute(key,new T.BufferAttribute(packet[key],key==='uv'?2:3))
   geo.setIndex(new T.BufferAttribute(packet.index,1))
   return new T.Mesh(geo,material)
+}
+
+// Compressed landmark silhouettes fit the same setback as the piazzas.
+function monument(i,{box,ring,arch}){
+  const pale=[.85,.74,.54],umber=[.33,.19,.11],jade=[.078,.225,.17]
+  if(i===8){
+    // Travertine arcades and a broken upper rim.
+    for(let f=0;f<3;f++){
+      const y=f*6
+      ring(0,y,0,21,.65,21,pale,24)
+      ring(0,y,0,18,6,18,umber,24)
+      for(let k=0;k<24;k++){
+        const a=k*tau/24,x=Math.sin(a),z=Math.cos(a)
+        const band=(r,h,w,t,color)=>box(r*x,y+h,r*z,w,t,1.7,color,0,-a)
+        band(20,0,1.42,5.6,pale)
+        band(20,3.55,2.04,.7,pale)
+        band(20,4.25,3.16,.62,pale)
+        band(20,4.87,5.55,1.14,pale)
+        band(20.58,5.72,5.7,.27,chalk)
+        if(f===2&&k<15)band(20,6,5.55,3+Math.sin(a)*1.8,pale)
+      }
+    }
+  }else if(i===9){
+    ring(0,0,5,15,14,15,brick,24)
+    for(let k=0;k<7;k++)ring(0,14+k*1.1,5,15-k*1.75,1.1,13.25-k*1.75,stone,24)
+    for(let k=0;k<3;k++)box(0,k*.33,-14,27-k,.34,12-k,marble)
+    for(let k=0;k<8;k++){
+      const x=k*3.15-11
+      ring(x,1,-17,.81,10,.65,pale)
+      ring(x,10.6,-17,1,.68,1,marble)
+    }
+    box(0,11.2,-14,26,1.7,9,chalk)
+    for(let k=0;k<9;k++)box(0,12.9+k*.46,-14,26-k*2.87,.47,9,terracotta)
+    box(0,.8,-10,6,8,.56,shade)
+  }else if(i===10){
+    for(let k=0;k<8;k++){
+      const y=k*3.45,x=y*.105
+      ring(x,y,0,6,.56,6,marble,16)
+      ring(x+.19,y+.56,0,4.8,2.9,4.8,k?stone:chalk,16)
+      for(let j=0;j<16;j++){
+        const a=j*tau/16
+        ring(x+.19+5.54*Math.sin(a),y+.56,5.54*Math.cos(a),.23,2.9,.2,marble,5)
+      }
+    }
+    ring(3.1,27.6,0,6,.65,6,chalk,16)
+    ring(3.24,28.25,0,4.45,4,4.45,marble,16,1)
+    ring(3.5,32.25,0,4.83,.68,4.83,chalk,16)
+  }else{
+    box(0,0,0,26,18,37,marble)
+    for(let k=1;k<=8;k++)box(0,k*2,-18.6,26,.33,.4,jade)
+    for(const x of [-8,0,8]){
+      box(x,0,-18.9,4,7,.72,shade)
+      arch(x,7,-19.4,2.35,.46,jade)
+      box(x,0,-19.2,5,.43,.92,jade)
+    }
+    ring(0,17,5,14,7,14,marble,8,1)
+    for(let k=0;k<9;k++){
+      const r=t=>14-11*(t/9)**1.7
+      ring(0,24+k*2,5,r(k),2,r(k+1),terracotta,8)
+      for(let j=0;j<8;j++)box(r(k)*Math.cos(j*tau/8),24+k*2,5+r(k)*Math.sin(j*tau/8),.58,2.12,.58,chalk)
+    }
+    ring(0,42,5,2.8,6,2,marble,8)
+    ring(0,48,5,2,4,0,gold,8)
+    box(-18,0,-13,7,39,7,marble,1)
+    for(let j=0;j<9;j++)box(-18,j*4.7,-13,7.4,.57,7.4,jade)
+    box(-18,39,-13,8.2,1.8,8.2,chalk)
+  }
 }

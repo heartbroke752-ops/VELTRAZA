@@ -1,4 +1,4 @@
-import {avenues,junction} from './city-route.js'
+import {avenues,junction,bridge,spacing,coast} from './city-route.js'
 import * as T from 'three'
 import {creekMesh,joinCreek} from './creek.js'
 import {railKind} from './rails.js'
@@ -210,7 +210,7 @@ function joinBanks(packet,start,end){
   }
 }
 
-export function roadData(start,city=false){
+export function roadData(start,city=false,origin=0){
   const end=start+CHUNK
   const data=[]
   const b=new Batch(),hill=new Batch(),road=new Batch(),sig=new Batch()
@@ -221,12 +221,13 @@ export function roadData(start,city=false){
     // existing asphalt, headlamp and puddle shader without overlapping it.
     const cuts=[-4.585,-3.96,-2.36,0,2.36,3.96,4.585]
     for(const offset of avenues){
-      strip(road,cuts,start,end,2,(d,l)=>roadPoint(d,l+offset))
+      strip(road,cuts,start,end,2,(d,l)=>roadPoint(d,l+offset+origin))
     }
     const j=junction(start+40)
     if(j>=start&&j<end){
-      for(let n=1;n<avenues.length;n++){
-        const offset=avenues[n-1],avenue=avenues[n]-offset
+      const lanes=bridge(j,origin)?[...avenues,spacing-coast]:avenues
+      for(let n=1;n<lanes.length;n++){
+        const offset=lanes[n-1]+origin,avenue=lanes[n]-lanes[n-1]
         for(let i=0;i<=24;i++){
           const l=offset+4.585+(avenue-9.17)*i/24
           for(let k=-3;k<=3;k++){
