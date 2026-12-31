@@ -75,7 +75,7 @@ export function cityContact(s){
     }
   }
   const d=10+40*Math.round((s.d-10)/40)
-  if(!origin&&abs(s.d-d)<6)post(d,sign(local)*5.75,.23)
+  if(!origin&&abs(s.d-d)<6)for(const side of [-1,1])post(d,side*5.75,.23)
 }
 
 // Free drives continue in the return lane. Keep timed finishes separate.

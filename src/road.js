@@ -1,4 +1,4 @@
-import {quarter,along} from './quarters.js'
+import {quarter,along,roadSteps} from './quarters.js'
 import * as T from 'three'
 import {creekMesh,joinCreek} from './creek.js'
 import {railKind} from './rails.js'
@@ -218,15 +218,34 @@ export function roadData(start,city=false,origin=0){
   if(city){
     if(start<0||start>=LENGTH)return []
     for(const {e,lo,hi} of quarter(start,origin).streets){
-      const n=Math.ceil((hi-lo)/(e.kind==='bridge'?1.5:3))
-      const extension=e.kind==='street'?2:0
-      const a=lo===0?lo-extension:lo,b=hi===e.length?hi+extension:hi
-      strip(road,[-4.585,-3.96,-2.36,0,2.36,3.96,4.585],0,n,1,(i,l)=>{
-        const p=along(e,a+(b-a)*i/n,l*e.w/4.585)
-        return roadPoint(p.d,p.l,e.kind==='main'?0:.004+(e.id%7)*.001)
-      })
+      const n=roadSteps(e,lo,hi)
+      const cuts=[-4.585,-3.96,-2.36,0,2.36,3.96,4.585]
+      for(let i=0;i<=n;i++){
+        const t=i===n?hi:lo+(hi-lo)*i/n
+        const end=t<e.length/2?e.a:e.b
+        const gap=Math.min(t,e.length-t)
+        const clearance=end.links.length===1?30:Math.min(30,gap)
+        const signal=end.signal?Math.min(30,gap):30
+        const station=e.kind==='main'?e.a.d+t:t
+        for(let j=0;j<cuts.length;j++){
+          const p=along(e,t,cuts[j]*e.w/4.585)
+          const idx=road.vertex(roadPoint(p.d,p.l),cuts[j],station,[0,-clearance,-signal])
+          if(i&&j)road.quad(idx-8,idx-7,idx,idx-1)
+        }
+      }
     }
-    for(let i=0;i<road.pos.length;i+=3)road.tone.push(0,0,0)
+    // A crowned junction apron covers triangular holes on the outside
+    // of acute turns. Its asphalt carries no lane stripes.
+    for(const p of quarter(start,origin).junctions){
+      if(p.links.length<2||p.circle)continue
+      const r=Math.max(...p.links.map(e=>e.w))+.35
+      const center=road.vertex(roadPoint(p.d,p.l,.025),0,0,[0,0,-30])
+      for(let i=0;i<=20;i++){
+        const x=r*Math.cos(i*Math.PI/10),z=r*Math.sin(i*Math.PI/10)
+        const v=road.vertex(roadPoint(p.d+z,p.l+x,.018),x,z,[0,0,-30])
+        if(i)road.idx.push(center,v-1,v)
+      }
+    }
     return [{name:'road',packet:road.packet()}]
   }
   strip(road,[-4.585,-3.96,-2.36,0,2.36,3.96,4.585],start,end,2,(d,l)=>roadPoint(d,l,-.00117*l*l))

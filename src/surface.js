@@ -112,6 +112,7 @@ void main(){
     vec4 rainTex=texture2D(weather,uv*vec2(.087,.071));
     vec3 pavement=vec3(.305,.3,.296)+(chipTex.b-.5)*.212;
     float mark=step(abs(lane-3.937),.057)+step(lane,.057)*step(abs(mod(d+5.,9.)-4.5),1.71);
+    ${milan?'mark*=smoothstep(5.,7.,-paint.g);':''}
     pavement+=vec3(.349,.332,.312)*mark;
     pavement*=1.-rainTex.g*.378*damp;
     pavement*=bounce*.974+keyLight*.379*surfaceLight(P,norm);
@@ -158,13 +159,11 @@ void main(){
   float stripe=1.-smoothstep(.05-fw*.45,.062+fw*.57,x);
   float lines=max(edge,stripe*broken);
   ${milan?`
-  float crossing=abs(mod(d+40.,160.)-80.);
-  if(d<0.||d>5720.)crossing=80.;
-  if(d<25000.){
-    lines*=smoothstep(6.,6.2,crossing);
-    if(crossing>7.&&crossing<9.4&&lane<3.7)
-      lines=max(lines,(1.-smoothstep(.2,.25+fw,abs(mod(coord.x+.4,.8)-.4)))*.85);
-  }`:''}
+  float crossing=-paint.b;
+  lines*=smoothstep(5.,7.,-paint.g);
+  if(crossing>7.&&crossing<9.4&&lane<3.7)
+    lines=max(lines,(1.-smoothstep(.2,.25+fw,abs(mod(coord.x+.4,.8)-.4)))*.85);
+  `:''}
   lines*=smoothstep(-.44,-.16,fine+.41*large-top.a*.57);
   base=mix(base,vec3(.812,.79,.719)+grain*.29,lines*.83);
   // Depth and footprint of the deck combs are tied to the same bay

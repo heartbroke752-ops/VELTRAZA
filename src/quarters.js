@@ -50,6 +50,16 @@ export function nearbyLots(d,l,fn){
     if(list)for(const p of list)fn(p)
   }
 }
+// Shared stations keep kerbs and pavement on the asphalt boundary.
+// Bridges span more world metres per survey metre than inland streets.
+export function roadSteps(e,lo,hi){
+  return Math.max(1,Math.ceil((hi-lo)/(e.kind==='bridge'?.8:3.5)))
+}
+export function outskirts(d,l){
+  const west=min(1,max(0,(-l-1460)/1250))
+  const north=min(1,max(0,(d-2830)/930))
+  return west*(.26+.74*north)
+}
 const blocks=new Map()
 export function quarter(start,x){
   const k=start*10000+x
@@ -249,7 +259,26 @@ function reserveForest(){
     }
   }
 }
-if(milan){build();reserveForest()}
+function foothills(){
+  for(const p of lots){
+    const fade=outskirts(p.d,p.l)
+    if(!fade)continue
+    // Replace whole parcels so the map, collision checks and renderer
+    // all agree about which houses became gardens.
+    if(random()<fade*(p.court?1:.84))p.style=.04
+  }
+  for(let d=2880;d<3760;d+=80){
+    const q=quarter(d,-2800)
+    for(let i=0;i<260;i++){
+      const z=d+random()*80,l=-3390+random()*1180
+      if(random()>outskirts(z,l)**2||reserve(z,l,-2800,8)||nearestStreet(z,l).distance<11)continue
+      let clear=true
+      nearbyLots(z,l,p=>{if(hypot(p.d-z,p.l-l)<(p.style<.09?6:16))clear=false})
+      if(clear)q.trees.push({d:z,l,k:1.5+random()*1.3})
+    }
+  }
+}
+if(milan){build();reserveForest();foothills()}
 
 export function itinerary(start,end){
   const a=nearestStreet(start.d,start.l),b=nearestStreet(end.d,end.l)

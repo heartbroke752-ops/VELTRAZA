@@ -4,7 +4,7 @@ import {common} from './light.js'
 import {Batch} from './road.js'
 import {CHUNK,roadPoint as world,random,stageAt} from './route.js'
 import {facades} from './milan-detail.js'
-import {quarter,along} from './quarters.js'
+import {quarter,along,roadSteps,outskirts} from './quarters.js'
 import {parkLink,headland,islandAt,cityLength,bridge,spacing,sightIslands,sightOffsets,sights,junction,shore} from './city-route.js'
 
 // The block shares materials and textures across all visible streets.
@@ -135,9 +135,9 @@ export function cityBlock(start,material,forest,origin=0){
     return {p,box,ring,tree,arch}
   }
   if(parkLink(start,origin)){
-    for(let l=shore;l<spacing-shore;l+=5){
+    for(let l=shore;l<spacing-shore;l+=10){
       const v=(u,z)=>roadPoint(start+z,u,.004)
-      for(let z=0;z<80;z+=8)b.face(v(l,z),v(l+5,z),v(l+5,z+8),v(l,z+8),green)
+      for(let z=0;z<80;z+=16)b.face(v(l,z),v(l+10,z),v(l+10,z+16),v(l,z+16),green)
       if(l%20===0)frame(start+16,l).tree(0,0,0,1.45)
     }
   }
@@ -197,14 +197,16 @@ export function cityBlock(start,material,forest,origin=0){
     if(e.kind==='bridge')continue
     for(const side of [-1,1]){
       const v=(t,w,h)=>{const p=along(e,t,w*side);return roadPoint(p.d,p.l-origin,h)}
-      for(let t=lo;t<hi;t+=7){
-        const end=Math.min(hi,t+7),w=e.w
+      const count=roadSteps(e,lo,hi)
+      for(let i=0;i<count;i++){
+        const t=lo+(hi-lo)*i/count,end=i===count-1?hi:lo+(hi-lo)*(i+1)/count,w=e.w
         if(upland&&start>=3760){
           b.face(v(t,w,-.03),v(end,w,-.03),v(end,w+2,-.09),v(t,w+2,-.09),[.21,.185,.132],9)
           continue
         }
-        const curb=t>10&&end<e.length-10?.063:-.013
-        b.face(v(t,w-.06,curb),v(end,w-.06,curb),v(end,w+5,curb),v(t,w+5,curb),stone,5)
+        const verge=5-3*outskirts(start+40,origin)
+        const curb=t>12&&end<e.length-12?.063:-.022
+        b.face(v(t,w,curb),v(end,w,curb),v(end,w+verge,curb),v(t,w+verge,curb),stone,5)
         if(curb>0)b.face(v(t,w,-.05),v(t,w,curb),v(end,w,curb),v(end,w,-.05),chalk)
       }
     }
@@ -220,14 +222,15 @@ export function cityBlock(start,material,forest,origin=0){
   }
   for(const p of homes){
     const {d,l,n,angle,width,depth,side}=p
-    const {box,tree}=frame(d,l-origin,angle)
+    const {box,tree,p:point}=frame(d,l-origin,angle)
     if(p.style<.09){tree(0,0,0,1.18+rng()*.6);continue}
     if(p.style<.21){
       plots.push({d,l,n,angle,front:side,width})
       continue
     }
-    const modern=zone===3&&n%4===0
-    const h=(modern?8+n%9:2+n%5)*3.45+.16
+    const fade=outskirts(d,l)
+    const modern=fade<.25&&zone===3&&n%4===0
+    const h=(modern?8+n%9:Math.max(1,Math.round((2+n%5)*(1-.76*fade))))*3.45+.16
     box(0,-.08,0,depth,h+.08,width,modern?glass:palazzi[n%palazzi.length],modern?2:1)
     box(0,h,0,depth+.55,.36,width+.55,chalk)
     if(p.court){
@@ -238,7 +241,16 @@ export function cityBlock(start,material,forest,origin=0){
       box(0,h+.36,0,depth*.66,1.65,width*.65,iron)
       continue
     }
-    for(let i=0;i<3;i++)box(0,h+.36+i*.58,0,depth*(1-i*.29),.63,width-i*.85,terracotta)
+    // A pitched roof shares its ridge instead of stacking three solid slabs.
+    for(const sign of [-1,1]){
+      const corner=z=>point(sign*depth/2,h+.35,z*width/2)
+      const ridge=z=>point(0,h+2.1,z*(width/2-2))
+      b.face(corner(-1),corner(1),ridge(1),ridge(-1),terracotta)
+      const tip=b.vertex(ridge(sign),0,0,terracotta)
+      b.vertex(corner(sign),0,0,terracotta)
+      b.vertex(point(-sign*depth/2,h+.35,sign*width/2),0,0,terracotta)
+      b.idx.push(tip,tip+1,tip+2)
+    }
     if(n%3)box(1,h+1,2,1,2.34,1.25,brick)
     const face=-side*depth*.5
     box(face,0,0,.26,2.94,width*.71,iron,6)
@@ -247,7 +259,7 @@ export function cityBlock(start,material,forest,origin=0){
       box(face,3.9,width/2-.14,.16,h-3.9,.28,chalk)
     }
     if(n%2)box(face-side*.65,2.97,0,1.72,.2,width*.77,awnings[n%awnings.length])
-    if(n%5===1)for(let f=1;f<2;f++){
+    if(n%5===1&&h>5)for(let f=1;f<2;f++){
       box(face-side*.5,f*3.45,0,1.22,.2,5.1,chalk)
       box(face-side,f*3.45+1,0,.12,.12,5.1,iron)
       for(const z of [-2.4,0,2.4])box(face-side,f*3.45,z,.1,1,.1,iron)

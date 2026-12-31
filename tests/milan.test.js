@@ -284,3 +284,47 @@ test('The upper forest has rock cuts and continuous roadside protection clear of
   }
   assert.ok(hit&&count>500&&trees>4000&&rocks>350)
 })
+
+test('Drive to Monte Verde from the cathedral over an unobstructed connected route',async()=>{
+  const {cityContact}=await import('../src/city-contact.js')
+  const {outskirts}=await import('../src/quarters.js')
+  assert.equal(outskirts(0,0),0)
+  assert.ok(outskirts(3400,-2800)>.5)
+  const route=itinerary({d:0,l:0},{d:4280,l:-2800})
+  assert.ok(route.some(n=>n.links?.some(e=>e.kind==='bridge')))
+  for(let i=1;i<route.length;i++){
+    const a=route[i-1],b=route[i],dz=b.d-a.d,dx=b.l-a.l
+    const count=Math.ceil(Math.hypot(dz,dx))
+    for(let j=0;j<count;j++){
+      const d=a.d+dz*j/count,l=a.l+dx*j/count
+      const s={d,l,yaw:Math.atan2(dx,dz),vel:0,rot:0,sideVel:0}
+      cityContact(s)
+      assert.ok(Math.hypot(s.d-d,s.l-l)<.05,'Obstruction at '+d+', '+l)
+    }
+  }
+})
+
+test('Surface, dashes and signal distances meet across a streamed bend',async()=>{
+  const {roadData}=await import('../src/road.js')
+  const {quarter,roadSteps}=await import('../src/quarters.js')
+  for(const [start,x] of [[80,0],[4240,-2800]]){
+    const ends=[]
+    for(const at of [start-80,start]){
+      const packet=roadData(at,true,x)[0].packet
+      let index=0
+      for(const {e,lo,hi} of quarter(at,x).streets){
+        const n=roadSteps(e,lo,hi)
+        if(e.kind==='main'&&e.a.d<start&&e.b.d>start){
+          const row=index+(at===start?0:n*7)
+          const data=(values,stride)=>[...values.slice(row*stride,(row+7)*stride)]
+          const uv=data(packet.uv,2)
+          assert.equal(uv[1],start)
+          ends.push([...data(packet.position,3),...uv,...data(packet.tone,3)])
+        }
+        index+=7*(n+1)
+      }
+    }
+    assert.equal(ends.length,2)
+    assert.deepEqual(ends[0],ends[1])
+  }
+})

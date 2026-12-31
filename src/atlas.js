@@ -167,7 +167,7 @@ export function bindAtlas(menu,canvas){
     if(flag!=null){
       const route=new Path2D(),points=itinerary(state,{d:flag,l:menu.markLane||0})
       for(let i=1;i<points.length;i++)trace(route,points[i-1],points[i])
-      stroke(route,'#092f38',7*unit);stroke(route,'#52f8ce',4*unit)
+      stroke(route,'#092f38',Math.max(7*unit,6/k));stroke(route,'#52f8ce',Math.max(4*unit,3.4/k))
     }
     ctx.restore()
     function dot(a,b,r,color){
@@ -202,7 +202,7 @@ export function bindAtlas(menu,canvas){
     if(flag!=null){
       const [a,b]=screen(flag,menu.markLane||0)
       dot(a,b,10,'#171320');dot(a,b,7,'#52f8ce')
-      label(a,b-16,'WAYPOINT','#e3caff')
+      if(flag!==4280||menu.markLane!==-2800)label(a,b-16,'WAYPOINT','#9dffeb')
     }
     const [a,b]=screen(state.d,state.l)
     dot(a,b,24,'#39e6d42e');dot(a,b,14,'#091719')

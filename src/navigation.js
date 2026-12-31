@@ -1,3 +1,4 @@
+import {itinerary,nearestStreet} from './quarters.js'
 import {milan,islandAt} from './city-route.js'
 import {clamp,roadPoint,heading,LENGTH,STAGE,CHUNK} from './route.js'
 
@@ -34,7 +35,7 @@ export function compass(canvas,chart){
   lens.addColorStop(0,rgb(17,25,30,.52));lens.addColorStop(.544,rgb(17,24,28,.46));lens.addColorStop(1,rgb(9,15,19,.68))
   const bezel=c.createLinearGradient(22,0,153,196)
   bezel.addColorStop(0,'#fffdf4cb');bezel.addColorStop(.43,'#fffefa5d');bezel.addColorStop(1,'#e1e9ed48')
-  let index,track
+  let index,track,route
   return (s,k)=>{
     const d=s.d,pos=roadPoint(d,s.l),turn=s.camYaw*(milan?1:.42),a=heading(d,s.l)+turn
     const scale=.374-.093*clamp(Math.abs(s.vel)/66,0,1)
@@ -60,17 +61,35 @@ export function compass(canvas,chart){
     c.strokeStyle='#11191ed6';c.lineWidth=7.6/scale;c.stroke(track)
     c.strokeStyle='#e7e8e2b6';c.lineWidth=4.88/scale;c.stroke(track)
     c.restore()
-    c.beginPath()
-    for(let i=0;i<111;i++){
-      const t=d+i*5
-      if(t>=LENGTH)break
-      const [x,y]=projection(t)
-      c.lineTo(x,y)
-      if(y< -135)break
+    if(milan&&s.destination!=null){
+      const goal=s.destination,l=s.destinationLane||0
+      const here=nearestStreet(d,s.l)
+      if(!route||route.goal!==goal||route.l!==l||route.edge!==here.e){
+        route={goal,l,edge:here.e,points:itinerary(s,{d:goal,l})}
+      }
+      const points=route.points
+      c.beginPath();c.moveTo(...projection(here.d,here.l))
+      let p=here,total=0
+      for(let j=1;j<points.length&&total<900;j++){
+        const q=points[j],dist=Math.hypot(q.d-p.d,q.l-p.l),n=Math.ceil(dist/5)
+        for(let i=1;i<=n;i++)c.lineTo(...projection(p.d+(q.d-p.d)*i/n,p.l+(q.l-p.l)*i/n))
+        total+=dist;p=q
+      }
+      c.lineWidth=7;c.strokeStyle='#082731';c.stroke()
+      c.lineWidth=4;c.strokeStyle='#52f8ce';c.stroke()
+    }else{
+      c.beginPath()
+      for(let i=0;i<111;i++){
+        const t=d+i*5
+        if(t>=LENGTH)break
+        const [x,y]=projection(t)
+        c.lineTo(x,y)
+        if(y< -135)break
+      }
+      if(LENGTH-d<558)c.lineTo(...projection(LENGTH))
+      c.lineWidth=4.73;c.strokeStyle=gold;c.stroke()
+      c.lineWidth=1.98;c.strokeStyle='#ffdf86';c.stroke()
     }
-    if(LENGTH-d<558)c.lineTo(...projection(LENGTH))
-    c.lineWidth=4.73;c.strokeStyle=gold;c.stroke()
-    c.lineWidth=1.98;c.strokeStyle='#ffdf86';c.stroke()
     for(const t of s.nearby){
       if(!t.active||Math.abs(t.d-d)>564)continue
       const [x,y]=projection(t.d,t.l)
