@@ -83,7 +83,15 @@ test('nine avenues and both shorelines span 30 square kilometres without folded 
   const {shore,avenues,islands}=await import('../src/city-route.js')
 
   const {project,nearest}=await import('../src/atlas.js')
-  assert.equal(2*shore*islands.reduce((m,r)=>m+r.to-r.from,0),30e6)
+  const {parkLink,spacing}=await import('../src/city-route.js')
+  // Integrate the surveyed footprint including the connected parkland.
+  // The northward shear at each world x preserves area.
+  let area=0
+  for(const {from,to,x} of islands)for(let d=from+4;d<to;d+=8){
+    const east=x+(parkLink(d,x)?spacing-shore:shore)
+    area+=8*(roadPoint(d,east).x-roadPoint(d,x-shore).x)
+  }
+  assert.ok(Math.abs(area-30e6)<.25e6)
   assert.equal(avenues.length,9)
   for(const {from,to,x} of islands){
     for(let d=from;d<to;d+=79)for(let l=x-shore;l<=x+shore;l+=19){
@@ -124,7 +132,7 @@ test('sidewalks allow driving while poles, signals and canal rails block the car
   assert.ok(s.l> -6&&s.vel<1)
 })
 
-test('all five landmark islands have a drivable bridge to their neighbours',async()=>{
+test('all five landmark districts have a drivable bridge to their neighbours',async()=>{
   const {bridge,islands,spacing,firstJunction,lastJunction,blockLength,sights,sightIslands,highlights,islandAt}=await import('../src/city-route.js')
   const {cityContact}=await import('../src/city-contact.js')
   assert.equal(new Set(highlights.map(id=>sightIslands[id])).size,5)

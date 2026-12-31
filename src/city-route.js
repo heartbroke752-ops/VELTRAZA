@@ -21,11 +21,11 @@ export const sights=[
 export const cityLength=5760,spacing=1400
 // The five districts share a common street survey but have staggered shorelines.
 export const islands=[
-  {x:-2800,from:0,to:4000,name:'San Luca'},
+  {x:-2800,from:1920,to:4000,name:'San Luca'},
   {x:-1400,from:640,to:5760,name:'Trastevere'},
   {x:0,from:0,to:cityLength,name:'Milano'},
   {x:1400,from:0,to:5120,name:'Aventino'},
-  {x:2800,from:1760,to:5760,name:'Firenze'}
+  {x:2800,from:1760,to:4480,name:'Firenze'}
 ]
 export const islandAt=l=>islands[Math.max(0,Math.min(4,Math.round(l/spacing)+2))]
 export const sightIslands=[0,0,0,0,0,0,0,0,1400,-1400,-2800,2800]
@@ -37,8 +37,8 @@ const cuts=[[7,17,19,21,31,37],[13,23,39,49,51,65],[5,17,31,43,55,67],[9,23,25,3
 export const channel=(d,x=0)=>cuts[x/spacing+2].includes(Math.floor(d/80))&&
   !sights.some(([at],id)=>x===sightIslands[id]&&Math.abs(Math.floor(d/80)*80+40-at-105)<185)
 export function parkLink(d,x){
-  return x===0&&(d>=560&&d<1680||d>=3200&&d<4480)||
-    x===-1400&&(d>=1360&&d<2080||d>=3680&&d<4080)
+  return x===0&&d<5120&&(d<1280||d>=2800&&d<4400)||
+    x===-1400&&d>=640&&d<5760&&(d<2720||d>=4080)
 }
 export const waterways=[-482,-167,169,328,490]
 export const bankAt=(d,l,x=0)=>l+16*Math.sin(d*.006+l+x*.02)+6*Math.sin(d*.016+l*.1+x)
@@ -48,7 +48,7 @@ export const canalWidth=(d,l,x=0)=>10+5*Math.sin(d*.009+l+x)**2
 // simulation. Keep all map, geometry and collision queries on this grid.
 export const avenue=96,blockLength=160,firstJunction=40,lastJunction=5640
 export const junction=d=>Math.max(firstJunction,Math.min(lastJunction,firstJunction+blockLength*Math.round((d-firstJunction)/blockLength)))
-// Symmetrical offsets cancel bend area. 24 km of combined island lengths × 1.25 km = 30 km².
+// Survey offsets are projected to world metres in lagoon.js.
 export const shore=625,coast=570,avenues=[-coast,-410,-250,-avenue,0,avenue,250,410,coast]
 export function avenueAt(l){
   const origin=islandAt(l).x
@@ -65,7 +65,8 @@ export function bridge(j,left){
   const right=left+spacing
   if(left< -2800||right>2800||j<firstJunction||j>lastJunction)return false
   const a=islandAt(left),b=islandAt(right)
-  if(left===-2800)return [840,1480,2280,2920,3560].includes(j)
+  if(parkLink(j,left))return true
+  if(left===-2800)return [1960,2280,2920,3560,3880].includes(j)
   return j>=Math.max(a.from,b.from)+40&&j<Math.min(a.to,b.to)-40&&((j-firstJunction)/blockLength+left/spacing)%3===0
 }
 

@@ -165,6 +165,7 @@ export function cityBlock(start,material,forest,origin=0){
     for(const k of [-11,11])b.face(v(0,k,0),v(0,k,.69),v(4,k,.69),v(4,k,0),stone)
   }
   for(const side of [-1,1]){
+    const inland=parkLink(start,side>0?origin:origin-spacing)
     const water=canal&&side===-1
     for(let d=start;d<start+CHUNK;d+=2){
       // Long flat surfaces need fewer samples than the asphalt mesh.
@@ -191,9 +192,9 @@ export function cityBlock(start,material,forest,origin=0){
       }
       if(junctionGap<6&&bridge(junction(d+1),side>0?origin:origin-spacing))continue
       band(coast+4.58,582,.065,stone,5)
-      band(582,616,.01,[.91,.72,.43],7)
-      band(616,shore,.01,[.64,.47,.27],7)
-      if(local%8===0){
+      band(582,616,.01,inland?green:[.91,.72,.43],inland?0:7)
+      band(616,shore,.01,inland?green:[.64,.47,.27],inland?0:7)
+      if(!inland&&local%8===0){
         const surf=(z,l,h)=>roadPoint(d+z,side*l,h)
         b.face(surf(0,shore,.01),surf(0,shore+2,-.22),surf(8,shore+2,-.22),surf(8,shore,.01),chalk,8)
       }

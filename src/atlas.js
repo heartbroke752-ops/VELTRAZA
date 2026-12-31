@@ -39,8 +39,8 @@ export function bindAtlas(menu,canvas){
     const base=Math.min(w/448,h/318)
     if(view.overview){
       const left=w<520?0:w<701?130:198
-      view.zoom=Math.min((w-left-35)/9470,(h-108)/7110)/base
-      view.center=[-450,-3030]
+      view.zoom=Math.min((w-left-35)/11200,(h-108)/7800)/base
+      view.center=[-550,-3140]
       view.center[0]-=left/(base*view.zoom*2)
       if(w<520)view.center[1]+=24/(base*view.zoom)
     }
@@ -88,7 +88,7 @@ export function bindAtlas(menu,canvas){
       ctx.beginPath()
       for(let l=shore;l<=spacing-shore;l+=5)ctx.lineTo(...project(d,origin+l))
       for(let l=spacing-shore;l>=shore;l-=5)ctx.lineTo(...project(d+80,origin+l))
-      ctx.fillStyle='#688259';ctx.fill()
+      ctx.fillStyle='#898657';ctx.fill()
     }
     const lo=Math.max(from,Math.floor((mid-range)/20)*20),hi=Math.min(to,mid+range)
     if(hi<=lo)continue
