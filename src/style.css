@@ -32,6 +32,10 @@ svg{display:block;flex-shrink:0}
  radial-gradient(ellipse 52% 38% at 0% 6%,rgba(8,10,14,.62),transparent)}
 .plate{object-fit:cover;object-position:47% 50%;opacity:0;transition:opacity 1.07s ease;will-change:opacity}
 .plate.visible{opacity:1}
+@media (prefers-reduced-motion:no-preference){
+  .plate{transition:opacity 1.07s ease,transform 1s ease 1.1s}
+  .plate.visible{transform:scale(1.045);transition:opacity 1.07s ease,transform 7s ease-out}
+}
 #load.done{opacity:0}
 .bootBlock,.photoNote{position:absolute;top:calc(6.7vh + env(safe-area-inset-top,0px))}
 .bootBlock{left:var(--margin);display:flex;flex-direction:column;align-items:flex-start}

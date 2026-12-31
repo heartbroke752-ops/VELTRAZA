@@ -4,9 +4,9 @@ export const plates=[
   [2,'Fontana Centrale','Milano',.50],
   [1,'Milan Cathedral','Duomo',.45],
   [3,'Monte Verde','San Luca',.42],
-  [4,'Milano','Duomo',.50]
+  [4,'H2','Milano',.50]
 ]
-const key='veltraza-gallery-plates'
+const key='veltraza-photo-plates-v1'
 export function showPlates(loader){
   const frames=loader.querySelectorAll('.plate')
   const note=loader.querySelector('.photoNote')
