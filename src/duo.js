@@ -239,7 +239,7 @@ export class Duo{
     s.pair=peer
     if(milan){
       const p=nearestStreet(station,t.l)
-      s.d=p.d;s.l=p.l;s.yaw=s.camYaw=directionAt(p.d,p.l,p.e.angle)
+      s.d=p.d;s.l=p.l;s.yaw=s.camYaw=directionAt(p.d,p.l,p.angle)
     }else s.l=t.l>=0?-1.73:1.73
     if(peer.life===life)peer.resetCar()
     this.locked=false

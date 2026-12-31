@@ -1,7 +1,7 @@
 import {contourStation,surveyAt,islets,rim,piers} from './lagoon.js'
 import {roadPoint,heading,LENGTH,sections,clamp} from './route.js'
 import {parkLink,headland,islands,spacing,islandAt,sightIslands,highlights,sightOffsets,shore,sights} from './city-route.js'
-import {roads,nodes,lots,quarter,itinerary,nearestStreet} from './quarters.js'
+import {roads,nodes,lots,quarter,itinerary,nearestStreet,traceStreet} from './quarters.js'
 import {clampMark} from './world-map.js'
 
 // Rotate the actual road survey into landscape orientation, without folding it.
@@ -147,9 +147,8 @@ export function bindAtlas(menu,canvas){
     tiles.forEach((tile,i)=>{ctx.fillStyle=palette[i];ctx.fill(tile)})
     const paths=[new Path2D(),new Path2D(),new Path2D()]
     function trace(path,a,b){
-      const n=Math.ceil(Math.hypot(a.d-b.d,a.l-b.l)/(k<.2?24:5))
       path.moveTo(...project(a.d,a.l))
-      for(let i=1;i<=n;i++)path.lineTo(...project(a.d+(b.d-a.d)*i/n,a.l+(b.l-a.l)*i/n))
+      traceStreet(a,b,k<.2?16:4,(d,l)=>path.lineTo(...project(d,l)))
     }
     for(const e of roads)if(Math.abs(e.a.d-mid)<range+500)
       trace(paths[e.kind==='street'?e.w<4?0:1:2],e.a,e.b)

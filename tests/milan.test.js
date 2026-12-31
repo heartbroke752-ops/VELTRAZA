@@ -328,3 +328,55 @@ test('Surface, dashes and signal distances meet across a streamed bend',async()=
     assert.deepEqual(ends[0],ends[1])
   }
 })
+
+test('Two-way curves meet at the same centre, tangent and kerb width on both sides',async()=>{
+  const {roadWidth}=await import('../src/quarters.js')
+  let count=0
+  for(const n of nodes){
+    if(n.links.length!==2||n.trim)continue
+    count++
+    const joins=n.links.map(e=>{
+      const sign=n===e.a?1:-1,t=sign===1?0:e.length
+      const a=along(e,t)
+      assert.ok(Math.hypot(a.d-n.d,a.l-n.l)<.0001)
+      return {x:sign*Math.sin(a.angle),z:sign*Math.cos(a.angle),w:roadWidth(e,t)}
+    })
+    const [a,b]=joins
+    assert.ok(Math.hypot(a.x+b.x,a.z+b.z)<.0001)
+    assert.ok(Math.abs(a.w-b.w)<.0001)
+  }
+  assert.ok(count>200)
+})
+
+test('City and mountain intersection openings align with each incoming street and contain no inverted faces',async()=>{
+  const {junctionRim,roadData}=await import('../src/road.js')
+  const {islands}=await import('../src/city-route.js')
+  for(const n of nodes)if(n.trim){
+    const rim=junctionRim(n)
+    for(const [i,a] of n.arms.entries()){
+      const t=a.sign>0?n.trim:a.e.length-n.trim
+      for(const j of [-1,0,1]){
+        const p=along(a.e,t,a.sign*j*a.e.w),q=rim[i*15+3+j*3]
+        assert.ok(Math.hypot(p.d-q.d,p.l-q.l)<.0001)
+      }
+    }
+  }
+  for(const {x,from,to} of islands)for(let d=from;d<to;d+=80){
+    const {position:p,index:i}=roadData(d,true,x)[0].packet
+    for(let j=0;j<i.length;j+=3){
+      const a=i[j]*3,b=i[j+1]*3,c=i[j+2]*3
+      const area=(p[b+2]-p[a+2])*(p[c]-p[a])-(p[b]-p[a])*(p[c+2]-p[a+2])
+      if(!(area>0))assert.fail('Folded asphalt at '+x+' / '+d)
+    }
+  }
+})
+
+test('Minimap and GPS sampling tolerate fractional road endpoints',async()=>{
+  const {traceStreet}=await import('../src/quarters.js')
+  for(const e of roads){
+    const n=Math.ceil(e.length/9)
+    const q=along(e,n*e.length/n)
+    assert.ok(Math.hypot(q.d-e.b.d,q.l-e.b.l)<.001)
+    traceStreet(e.b,e.a,16,(d,l)=>assert.ok(Number.isFinite(d+l)))
+  }
+})

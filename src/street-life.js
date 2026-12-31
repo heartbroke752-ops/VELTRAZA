@@ -120,7 +120,7 @@ export class StreetLife{
           const cycle=time*.09+t+e.id
           const p=along(e,t+9*sin(cycle),(e.w+1.8)*(t%5<2?1:-1))
           if(!mountain(p.d,p.l)&&Math.hypot(p.d-s.d,p.l-s.l)<106)
-            this.person(p.d,p.l,e.angle+(cos(cycle)>0?0:PI),e.id+t,time,abs(cos(cycle))>.16)
+            this.person(p.d,p.l,p.angle+(cos(cycle)>0?0:PI),e.id+t,time,abs(cos(cycle))>.16)
         }
       }
     }

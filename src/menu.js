@@ -509,7 +509,7 @@ export class Menu {
       if(name==='mapClear'){s.destination=this.mark=null;this.build();return}
       if(name==='mapJump'){
         s.destination=null;app.restart(flag,'drive')
-        if(milan){const p=nearestStreet(flag,this.markLane);s.d=p.d;s.l=p.l;s.yaw=s.camYaw=directionAt(p.d,p.l,p.e.angle);s.cityStream=false;s.updateTraffic(0)}
+        if(milan){const p=nearestStreet(flag,this.markLane);s.d=p.d;s.l=p.l;s.yaw=s.camYaw=directionAt(p.d,p.l,p.angle);s.cityStream=false;s.updateTraffic(0)}
         return
       }
       if(milan)s.destinationLane=this.markLane

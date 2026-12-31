@@ -21,18 +21,83 @@ function join(a,b,x,w,kind='street'){
   const u=(b.d-a.d)/length,v=(b.l-a.l)/length
   const e={a,b,x,w,kind,length,u,v,angle:atan2(v,u),id:roads.length}
   roads.push(e);a.links.push(e);b.links.push(e)
-  for(let i=Math.floor(min(a.d,b.d)/80);i<=Math.floor(max(a.d,b.d)/80);i++)
-    for(let j=Math.floor(min(a.l,b.l)/80);j<=Math.floor(max(a.l,b.l)/80);j++)put(buckets,i*100+j,e)
   return e
 }
+// Survey a circular fillet between the two tangency points. Both
+// half-arcs share a centre, a radius and a common section at the join.
+const TAU=2*Math.PI
+const wrap=a=>a-TAU*Math.round(a/TAU)
+function surveyCorners(){
+  buckets.clear()
+  for(const n of nodes){
+    const arms=n.links.map(e=>{
+      const sign=e.a===n?1:-1
+      const angle=atan2(e.v*sign,e.u*sign)
+      return {e,sign,angle,u:e.u*sign,v:e.v*sign}
+    }).sort((a,b)=>a.angle-b.angle)
+    n.arms=arms
+    n.trim=0
+    if(arms.length<2)continue
+    if(arms.length!==2||arms.some(a=>a.e.kind!=='street')){
+      n.trim=n.circle?16:n.signal?6:16
+      continue
+    }
+    const [a,b]=arms,theta=abs(wrap(a.angle-b.angle))*.5
+    const run=min(42,a.e.length*.42,b.e.length*.42)
+    const radius=run*Math.tan(theta),sweep=Math.PI/2-theta
+    const k=run/(2*Math.cos(theta)**2)
+    const d=n.d+k*(a.u+b.u),l=n.l+k*(a.v+b.v)
+    const width=(a.e.w+b.e.w)/2
+    for(const arm of arms){
+      const {e,sign,u,v}=arm
+      const angle=atan2(n.l+v*run-l,n.d+u*run-d)
+      const spin=Math.sign(Math.cos(angle)*v-Math.sin(angle)*u)
+      e[sign===1?'first':'last']={d,l,radius,spin,angle,sweep,run,width,len:sweep*radius}
+    }
+    const bend=alongArc(a.sign===1?a.e.first:a.e.last,0,a.sign,0)
+    n.d=bend.d;n.l=bend.l
+  }
+  for(const e of roads){
+    e.lead=e.first?.len||0
+    e.tail=e.last?.len||0
+    e.length+=e.lead+e.tail-(e.first?.run||0)-(e.last?.run||0)
+    const a=e.first?alongArc(e.first,e.lead,1,0):e.a
+    e.d0=a.d;e.l0=a.l
+    const pad=e.first||e.last?45:0
+    for(let i=Math.floor((min(e.a.d,e.b.d)-pad)/80);i<=Math.floor((max(e.a.d,e.b.d)+pad)/80);i++)
+      for(let j=Math.floor((min(e.a.l,e.b.l)-pad)/80);j<=Math.floor((max(e.a.l,e.b.l)+pad)/80);j++)put(buckets,i*100+j,e)
+  }
+}
+function alongArc(c,t,sign,offset){
+  const a=c.angle+c.spin*(t/c.radius-c.sweep)
+  const r=c.radius-offset*c.spin*sign
+  return {d:c.d+r*Math.cos(a),l:c.l+r*Math.sin(a),angle:a+c.spin*sign*Math.PI/2}
+}
 export function along(e,t,offset=0){
-  return {d:e.a.d+t*e.u-offset*e.v,l:e.a.l+t*e.v+offset*e.u}
+  if(e.first&&t<e.lead)return alongArc(e.first,t,1,offset)
+  if(e.last&&e.length-t<e.tail)return alongArc(e.last,e.length-t,-1,offset)
+  return {d:e.d0+(t-e.lead)*e.u-offset*e.v,l:e.l0+(t-e.lead)*e.v+offset*e.u,angle:e.angle}
+}
+export function roadWidth(e,t){
+  if(e.first&&t<e.lead)return e.first.width+(e.w-e.first.width)*t/e.lead
+  if(e.last&&e.length-t<e.tail)return e.last.width+(e.w-e.last.width)*(e.length-t)/e.tail
+  return e.w
 }
 export function nearestStreet(d,l){
   let best=Infinity,answer
   const k=key(d,l)
   function check(e){
-    const t=max(0,min(e.length,(d-e.a.d)*e.u+(l-e.a.l)*e.v))
+    const t=max(e.lead,min(e.length-e.tail,e.lead+(d-e.d0)*e.u+(l-e.l0)*e.v))
+    consider(e,t)
+    if(e.first)arc(e,e.first,true)
+    if(e.last)arc(e,e.last,false)
+  }
+  function arc(e,c,first){
+    const a=wrap(atan2(l-c.l,d-c.d)-c.angle)*c.spin
+    const t=min(c.len,max(0,(a+c.sweep)*c.radius))
+    consider(e,first?t:e.length-t)
+  }
+  function consider(e,t){
     const p=along(e,t),q=(d-p.d)**2+(l-p.l)**2
     if(q<best){best=q;answer={...p,e,t,distance:Math.sqrt(q)}}
   }
@@ -53,7 +118,7 @@ export function nearbyLots(d,l,fn){
 // Shared stations keep kerbs and pavement on the asphalt boundary.
 // Bridges span more world metres per survey metre than inland streets.
 export function roadSteps(e,lo,hi){
-  return Math.max(1,Math.ceil((hi-lo)/(e.kind==='bridge'?.8:3.5)))
+  return Math.max(1,Math.ceil((hi-lo)/(e.kind==='bridge'?.8:hi<=e.lead||lo>=e.length-e.tail?1.65:3.5)))
 }
 export function outskirts(d,l){
   const west=min(1,max(0,(-l-1460)/1250))
@@ -159,28 +224,42 @@ function layout({from,to,x}){
 }
 function build(){
   for(const region of islands)layout(region)
+  surveyCorners()
   for(const n of nodes){
     const x=Math.round(n.l/spacing)*spacing
     quarter(Math.floor(n.d/80)*80,x).junctions.push(n)
   }
   for(const e of roads){
     const {x,a,b}=e,region=islands[x/spacing+2]
-    for(let d=Math.floor(min(a.d,b.d)/80)*80;d<region.to&&d<=max(a.d,b.d);d+=80){
-      const t=e.u?(d-a.d)/e.u:0,s=e.u?(d+80-a.d)/e.u:e.length
-      const lo=max(0,min(t,s)),hi=min(e.length,max(t,s))
-      if(hi>lo)quarter(d,x).streets.push({e,lo,hi})
+    // Split the straight part at stream boundaries. Each fillet is
+    // kept intact in the section containing its midpoint.
+    function section(lo,hi){
+      if(hi-lo<1e-6)return
+      const mid=along(e,(lo+hi)*.5)
+      quarter(Math.floor(mid.d/80)*80,x).streets.push({e,lo,hi})
     }
+    const start=max(a.trim,e.lead),end=e.length-max(e.tail,b.trim)
+    section(0,e.lead)
+    const cuts=[start,end]
+    if(e.u){
+      const p=along(e,start),q=along(e,end)
+      for(let d=(Math.floor(min(p.d,q.d)/80)+1)*80;d<max(p.d,q.d);d+=80)
+        cuts.push(start+(d-p.d)/e.u)
+    }
+    cuts.sort((a,b)=>a-b)
+    for(let i=1;i<cuts.length;i++)section(cuts[i-1],cuts[i])
+    section(e.length-e.tail,e.length)
     if(e.kind==='bridge')continue
     for(const side of [-1,1])for(let t=20+random()*10;t<e.length-16;t+=17+random()*9){
       const depth=10+random()*6,width=11+random()*6
-      const {d,l}=along(e,t,side*(e.w+6+depth*.5+random()*3))
+      const {d,l,angle}=along(e,t,side*(e.w+6+depth*.5+random()*3))
       if(d<region.from+14||d>region.to-14||abs(l-x)>600||reserve(d,l,x,12))continue
       if(nearestStreet(d,l).distance<15)continue
       let occupied=false
       nearbyLots(d,l,p=>{if(hypot(p.d-d,p.l-l)<21)occupied=true})
       if(occupied)continue
       if(x===-2800&&d>3730&&random()<.87)continue
-      const p={d,l,width,depth,angle:e.angle,n:Math.floor(random()*180),side,style:random(),x}
+      const p={d,l,width,depth,angle,n:Math.floor(random()*180),side,style:random(),x}
       lots.push(p);put(parcels,key(d,l),p)
       quarter(Math.floor(d/80)*80,x).homes.push(p)
     }
@@ -299,4 +378,17 @@ export function itinerary(start,end){
   const path=[b]
   for(let p=score(b.e.a)<score(b.e.b)?b.e.a:b.e.b;p;p=prev.get(p))path.push(p)
   return [...path,a].reverse()
+}
+
+// Walk actual centreline stations for the map and GPS, including partial
+// streets when either end is a snapped destination.
+export function traceStreet(a,b,step,visit){
+  const e=a.e||b.e||a.links.find(v=>v.a===b||v.b===b)
+  const station=p=>p.e?p.t:p===e.a?0:e.length
+  const start=station(a),end=station(b)
+  const count=Math.ceil(abs(end-start)/step)
+  for(let i=1;i<=count;i++){
+    const p=along(e,start+(end-start)*i/count)
+    visit(p.d,p.l)
+  }
 }

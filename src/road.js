@@ -1,4 +1,4 @@
-import {quarter,along,roadSteps} from './quarters.js'
+import {quarter,along,roadSteps,roadWidth} from './quarters.js'
 import * as T from 'three'
 import {creekMesh,joinCreek} from './creek.js'
 import {railKind} from './rails.js'
@@ -210,6 +210,52 @@ function joinBanks(packet,start,end){
   }
 }
 
+const cutsCity=[-4.585,-3.96,-2.36,0,2.36,3.96,4.585]
+// Build a single asphalt patch. Each opening repeats the seven vertices
+// of the incident strip. Cubic corner returns leave both kerbs tangentially.
+export function junctionRim(node){
+  const {arms,trim}=node,rim=[]
+  for(let i=0;i<arms.length;i++){
+    const a=arms[i],b=arms[(i+1)%arms.length]
+    const point=(e,x)=>({d:node.d+e.u*trim-e.v*x,l:node.l+e.v*trim+e.u*x})
+    for(const cut of cutsCity)rim.push(point(a,cut*a.e.w/4.585))
+    const start=rim[rim.length-1],end=point(b,-b.e.w)
+    const sweep=(b.angle-a.angle+Math.PI*2)%(Math.PI*2)
+    if(sweep>Math.PI){
+      const first=a.angle+Math.atan2(a.e.w,trim),last=a.angle+sweep-Math.atan2(b.e.w,trim)
+      for(let j=1;j<9;j++){
+        const t=j/9,angle=first+(last-first)*t
+        const radius=Math.hypot(trim,a.e.w+(b.e.w-a.e.w)*t)-trim*.36*Math.sin(Math.PI*t)
+        rim.push({d:node.d+radius*Math.cos(angle),l:node.l+radius*Math.sin(angle)})
+      }
+      continue
+    }
+    const reach=Math.min(trim*.73,Math.hypot(start.d-end.d,start.l-end.l)*.4)
+    for(let j=1;j<9;j++){
+      const t=j/9,u=1-t,v=t*t*(3-2*t)
+      const arc=(p,q,r,s)=>p+(q-p)*v-3*t*u*reach*(u*r+t*s)
+      rim.push({d:arc(start.d,end.d,a.u,b.u),l:arc(start.l,end.l,a.v,b.v)})
+    }
+  }
+  return rim
+}
+function junctionMesh(road,node){
+  if(!node.trim)return
+  const rim=junctionRim(node),n=rim.length
+  const center=road.vertex(roadPoint(node.d,node.l),0,0,[0,0,-30])
+  const rows=Math.ceil(node.trim/4)
+  for(let row=1;row<=rows;row++){
+    const base=center+1+(row-1)*n
+    for(let i=0;i<n;i++){
+      const p=rim[i],x=(p.l-node.l)*row/rows,z=(p.d-node.d)*row/rows
+      const u=road.vertex(roadPoint(node.d+z,node.l+x),x,z,[0,0,-30])
+      const v=base+(i+1)%n
+      if(row===1)road.idx.push(center,v,u)
+      else road.quad(u-n,v-n,v,u)
+    }
+  }
+}
+
 export function roadData(start,city=false,origin=0){
   const end=start+CHUNK
   const data=[]
@@ -219,33 +265,22 @@ export function roadData(start,city=false,origin=0){
     if(start<0||start>=LENGTH)return []
     for(const {e,lo,hi} of quarter(start,origin).streets){
       const n=roadSteps(e,lo,hi)
-      const cuts=[-4.585,-3.96,-2.36,0,2.36,3.96,4.585]
+      const cuts=cutsCity
       for(let i=0;i<=n;i++){
         const t=i===n?hi:lo+(hi-lo)*i/n
         const end=t<e.length/2?e.a:e.b
         const gap=Math.min(t,e.length-t)
-        const clearance=end.links.length===1?30:Math.min(30,gap)
+        const clearance=end.trim?Math.min(30,gap-end.trim+5):30
         const signal=end.signal?Math.min(30,gap):30
         const station=e.kind==='main'?e.a.d+t:t
         for(let j=0;j<cuts.length;j++){
-          const p=along(e,t,cuts[j]*e.w/4.585)
+          const p=along(e,t,cuts[j]*roadWidth(e,t)/4.585)
           const idx=road.vertex(roadPoint(p.d,p.l),cuts[j],station,[0,-clearance,-signal])
           if(i&&j)road.quad(idx-8,idx-7,idx,idx-1)
         }
       }
     }
-    // A crowned junction apron covers triangular holes on the outside
-    // of acute turns. Its asphalt carries no lane stripes.
-    for(const p of quarter(start,origin).junctions){
-      if(p.links.length<2||p.circle)continue
-      const r=Math.max(...p.links.map(e=>e.w))+.35
-      const center=road.vertex(roadPoint(p.d,p.l,.025),0,0,[0,0,-30])
-      for(let i=0;i<=20;i++){
-        const x=r*Math.cos(i*Math.PI/10),z=r*Math.sin(i*Math.PI/10)
-        const v=road.vertex(roadPoint(p.d+z,p.l+x,.018),x,z,[0,0,-30])
-        if(i)road.idx.push(center,v-1,v)
-      }
-    }
+    for(const node of quarter(start,origin).junctions)junctionMesh(road,node)
     return [{name:'road',packet:road.packet()}]
   }
   strip(road,[-4.585,-3.96,-2.36,0,2.36,3.96,4.585],start,end,2,(d,l)=>roadPoint(d,l,-.00117*l*l))

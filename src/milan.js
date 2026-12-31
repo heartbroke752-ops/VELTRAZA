@@ -4,7 +4,7 @@ import {common} from './light.js'
 import {Batch} from './road.js'
 import {CHUNK,roadPoint as world,random,stageAt} from './route.js'
 import {facades} from './milan-detail.js'
-import {quarter,along,roadSteps,outskirts} from './quarters.js'
+import {quarter,along,roadSteps,roadWidth,outskirts} from './quarters.js'
 import {parkLink,headland,islandAt,cityLength,bridge,spacing,sightIslands,sightOffsets,sights,junction,shore} from './city-route.js'
 
 // The block shares materials and textures across all visible streets.
@@ -180,7 +180,7 @@ export function cityBlock(start,material,forest,origin=0){
       const p=along(e,u,side*(e.w+1.05+w))
       return roadPoint(p.d,p.l-origin,y)
     }
-    const {box}=frame(d,l-origin,e.angle)
+    const {box}=frame(d,l-origin,along(e,t+2.5).angle)
     box(0,-.28,0,.16,1.18,.16,iron)
     for(const [y,z,w,a,color] of [[.44,.61,0,-.11,stone],[.61,.72,-.11,0,iron],[.72,.9,0,-.11,stone],[.9,.94,-.11,.04,chalk]])
       b.face(v(t,y,w),v(t+5,y,w),v(t+5,z,a),v(t,z,a),color)
@@ -196,7 +196,7 @@ export function cityBlock(start,material,forest,origin=0){
   for(const {e,lo,hi} of streets){
     if(e.kind==='bridge')continue
     for(const side of [-1,1]){
-      const v=(t,w,h)=>{const p=along(e,t,w*side);return roadPoint(p.d,p.l-origin,h)}
+      const v=(t,w,h)=>{const p=along(e,t,(w-e.w+roadWidth(e,t))*side);return roadPoint(p.d,p.l-origin,h)}
       const count=roadSteps(e,lo,hi)
       for(let i=0;i<count;i++){
         const t=lo+(hi-lo)*i/count,end=i===count-1?hi:lo+(hi-lo)*(i+1)/count,w=e.w
@@ -205,7 +205,7 @@ export function cityBlock(start,material,forest,origin=0){
           continue
         }
         const verge=5-3*outskirts(start+40,origin)
-        const curb=t>12&&end<e.length-12?.063:-.022
+        const curb=t>e.a.trim+5&&end<e.length-e.b.trim-5?.063:-.022
         b.face(v(t,w,curb),v(end,w,curb),v(end,w+verge,curb),v(t,w+verge,curb),stone,5)
         if(curb>0)b.face(v(t,w,-.05),v(t,w,curb),v(end,w,curb),v(end,w,-.05),chalk)
       }
@@ -214,7 +214,7 @@ export function cityBlock(start,material,forest,origin=0){
   for(const n of junctions){
     if(!n.circle)continue
     const {ring,tree}=frame(n.d,n.l-origin)
-    ring(0,.09,0,11,0,0,[.14,.15,.15],32)
+    ring(0,0,0,4.2,.091,4.2,stone,24)
     ring(0,.091,0,4.2,.12,4,chalk,24)
     ring(0,.215,0,4,0,0,chalk,24)
     ring(0,.22,0,3.7,.03,0,green,24)

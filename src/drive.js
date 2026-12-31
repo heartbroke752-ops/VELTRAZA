@@ -123,7 +123,7 @@ export class Drive {
     this.l=l
     if(this.weather!=null)climate(this,this.weather,d)
     resetChassis(this)
-    if(snap||back)this.yaw=this.camYaw=(back?Math.PI:0)+(snap?directionAt(d,l,snap.e.angle):0)
+    if(snap||back)this.yaw=this.camYaw=(back?Math.PI:0)+(snap?directionAt(d,l,snap.angle):0)
     this.vel=speed
     this.rpm=clamp(this.setRatio(true),955,this.maxRPM)
     this.prevHeading=heading(d,this.l)

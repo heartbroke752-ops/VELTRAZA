@@ -67,8 +67,8 @@ function place(t){
   const r=target.circle?e.length-t.q:start.circle?t.q:100
   const bias=1.7+5.5*max(0,1-(r/19)**2)**2
   const p=along(e,sign>0?t.q:e.length-t.q,sign*bias)
-  t.d=p.d;t.l=p.l;t.pathAngle=e.angle
-  t.yaw=directionAt(p.d,p.l,e.angle)
+  t.d=p.d;t.l=p.l;t.pathAngle=p.angle
+  t.yaw=directionAt(p.d,p.l,p.angle)
 }
 function maintain(s,create){
   const list=s.traffic
@@ -156,12 +156,13 @@ export function updateCity(s,dt,create){
         locate(t)
       }else{
         const frame=axes(t.d,t.l),e=t.edge
-        const east=frame.a*e.u+frame.b*e.v
-        t.q+=travel/Math.hypot(east,e.u+frame.g*east)
+        const u=cos(t.pathAngle),v=sin(t.pathAngle)
+        const east=frame.a*u+frame.b*v
+        t.q+=travel/Math.hypot(east,u+frame.g*east)
         if(t.q>=e.length){
           const n=t.sign>0?e.b:e.a
           const exits=n.links.filter(v=>v!==e)
-          if(!exits.length){t.active=false;continue}
+          if(!exits.length){t.q=e.length;t.active=false;continue}
           t.edge=exits[Math.floor(s.trafficRandom()*exits.length)]
           t.sign=t.edge.a===n?1:-1;t.q-=e.length
         }

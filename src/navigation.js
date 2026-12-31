@@ -1,4 +1,4 @@
-import {itinerary,nearestStreet} from './quarters.js'
+import {itinerary,nearestStreet,traceStreet} from './quarters.js'
 import {milan,islandAt} from './city-route.js'
 import {clamp,roadPoint,heading,LENGTH,STAGE,CHUNK} from './route.js'
 
@@ -71,8 +71,8 @@ export function compass(canvas,chart){
       c.beginPath();c.moveTo(...projection(here.d,here.l))
       let p=here,total=0
       for(let j=1;j<points.length&&total<900;j++){
-        const q=points[j],dist=Math.hypot(q.d-p.d,q.l-p.l),n=Math.ceil(dist/5)
-        for(let i=1;i<=n;i++)c.lineTo(...projection(p.d+(q.d-p.d)*i/n,p.l+(q.l-p.l)*i/n))
+        const q=points[j],dist=Math.hypot(q.d-p.d,q.l-p.l)
+        traceStreet(p,q,5,(d,l)=>c.lineTo(...projection(d,l)))
         total+=dist;p=q
       }
       c.lineWidth=7;c.strokeStyle='#082731';c.stroke()
