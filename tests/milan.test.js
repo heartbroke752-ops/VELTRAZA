@@ -203,3 +203,38 @@ test('scenic islets leave every bridge clear of land',async()=>{
     }
   }
 })
+
+test('diagonal lanes connect open intersections and stay clear of buildings and canal cuts',async()=>{
+  const {diagonals,diagonalAt,channel,circleAt,through,islands,bridge}=await import('../src/city-route.js')
+  const {cityContact}=await import('../src/city-contact.js')
+  assert.ok(diagonals.length>100)
+  for(const e of diagonals){
+    for(let d=e.j+14;d<e.j+147;d+=4){
+      const l=diagonalAt(d,e)
+      assert.equal(channel(d,e.x),false)
+      const s={d,l,yaw:e.step*Math.PI/4,vel:5,sideVel:0,rot:0}
+      cityContact(s)
+      assert.equal(s.l,l)
+      assert.equal(s.d,d)
+    }
+    if(circleAt(e.j,e.l)){
+      const s={d:e.j,l:e.l+1,yaw:0,vel:0,sideVel:0,rot:0}
+      cityContact(s)
+      assert.ok(s.l>e.l+4)
+    }
+  }
+  for(const {x,from,to} of islands)for(let j=from+40;j<to;j+=160){
+    if(bridge(j,x))assert.ok(through(j,x)&&through(j,x+1400))
+  }
+})
+
+test('Grand Canal has continuous open water with bridges along its length',async()=>{
+  const {parkLink,bridge}=await import('../src/city-route.js')
+  let links=0
+  for(let d=0;d<5120;d+=80){
+    assert.equal(parkLink(d,0),false)
+    assert.ok(roadPoint(d,775).x-roadPoint(d,625).x>90)
+    if(bridge(d+40,0))links++
+  }
+  assert.ok(links>=8)
+})

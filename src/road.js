@@ -1,4 +1,4 @@
-import {avenues,junction,bridge,spacing,coast} from './city-route.js'
+import {diagonals,diagonalAt,cutStreet,avenues,junction,bridge,spacing,coast} from './city-route.js'
 import * as T from 'three'
 import {creekMesh,joinCreek} from './creek.js'
 import {railKind} from './rails.js'
@@ -223,11 +223,18 @@ export function roadData(start,city=false,origin=0){
     for(const offset of avenues){
       strip(road,cuts,start,end,2,(d,l)=>roadPoint(d,l+offset+origin))
     }
+    // A single narrow lane with stone shoulders, streamed in 80 m slices.
+    for(const e of diagonals){
+      if(e.x!==origin||start>=e.j+160||end<=e.j)continue
+      strip(road,cuts,Math.max(start,e.j),Math.min(end,e.j+160),2,
+        (d,l)=>roadPoint(d,diagonalAt(d,e)+l*.96,.11))
+    }
     const j=junction(start+40)
     if(j>=start&&j<end){
       const lanes=bridge(j,origin)?[...avenues,spacing-coast]:avenues
       for(let n=1;n<lanes.length;n++){
         const offset=lanes[n-1]+origin,avenue=lanes[n]-lanes[n-1]
+        if(cutStreet(j,offset))continue
         const count=avenue>200?128:32
         for(let i=0;i<=count;i++){
           const l=offset+4.585+(avenue-9.17)*i/count

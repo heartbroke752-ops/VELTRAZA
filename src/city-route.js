@@ -37,8 +37,7 @@ const cuts=[[7,17,19,21,31,37],[13,23,39,49,51,65],[5,17,31,43,55,67],[9,23,25,3
 export const channel=(d,x=0)=>cuts[x/spacing+2].includes(Math.floor(d/80))&&
   !sights.some(([at],id)=>x===sightIslands[id]&&Math.abs(Math.floor(d/80)*80+40-at-105)<185)
 export function parkLink(d,x){
-  return x===0&&d<5120&&(d<1280||d>=2800&&d<4400)||
-    x===-1400&&d>=640&&d<5760&&(d<2720||d>=4080)
+  return x===-1400&&d>=640&&d<5760&&(d<2720||d>=4080)
 }
 export const waterways=[-482,-167,169,328,490]
 export const bankAt=(d,l,x=0)=>l+16*Math.sin(d*.006+l+x*.02)+6*Math.sin(d*.016+l*.1+x)
@@ -57,7 +56,7 @@ export function avenueAt(l){
   for(const a of avenues)if(Math.abs(l-a)<Math.abs(l-nearest))nearest=a
   return nearest+origin
 }
-export const streetDistance=(d,l)=>Math.min(Math.abs(l-avenueAt(l)),Math.abs(d-junction(d)))
+export const streetDistance=(d,l)=>Math.min(Math.abs(l-avenueAt(l)),Math.abs(d-junction(d)),alleyDistance(d,l))
 export const exploring=s=>milan&&(s.mode==='drive'||s.mode==='pair')
 
 export const allLanes=islands.flatMap(({x})=>avenues.map(a=>a+x))
@@ -81,4 +80,43 @@ export function headland(l,x,dir){
 export function forecourt(d,origin,side){
   return highlights.some(id=>sightIslands[id]===origin&&Math.sign(sightOffsets[id])===side&&
     d>sights[id][0]-30&&d<sights[id][0]+96)
+}
+
+// Each diagonal takes the place of a block frontage. Keep complete
+// cross-town streets at bridge approaches and at regular intervals for GPS.
+export const diagonals=[]
+const closed=new Set(),corners=new Set(),circles=new Set()
+const key=(j,l)=>j*10000+l
+export const circleAt=(j,l)=>circles.has(key(j,l))
+export const forkAt=(j,l)=>corners.has(key(j,l))
+export const cutStreet=(j,l)=>closed.has(key(j,l))
+export const through=(j,x)=>!avenues.some(a=>cutStreet(j,x+a))
+for(const {x,from,to} of islands){
+  for(let j=from+40;j+160<to;j+=160){
+    if(channel(j+80,x))continue
+    const n=(j-40)/160,seed=(n+37+x/spacing*7)*173
+    for(const side of [-1,1]){
+      const code=(seed*(side>0?13:17)+n*n)%31
+      if(code<9)continue
+      const lane=code%2?250:410
+      const a=x+side*lane,b=a+side*160
+      const [l,r]=code%5<2?[a,b]:[b,a]
+      diagonals.push({x,j,l,r,step:(r-l)/160})
+      corners.add(key(j,l));corners.add(key(j+160,r))
+      if(code%3===0)circles.add(key(l===a?j:j+160,a))
+      for(const at of [j,j+160]){
+        if((at-40)%640===0||bridge(at,x)||bridge(at,x-spacing))continue
+        closed.add(key(at,Math.min(l,r)))
+      }
+    }
+  }
+}
+export const diagonalAt=(d,e)=>e.l+(d-e.j)*e.step
+export function alleyDistance(d,l){
+  let best=Infinity
+  for(const e of diagonals){
+    if(d<e.j||d>e.j+160)continue
+    best=Math.min(best,Math.abs(l-diagonalAt(d,e))*Math.SQRT1_2)
+  }
+  return best
 }

@@ -4,7 +4,7 @@ import {common} from './light.js'
 import {Batch} from './road.js'
 import {CHUNK,roadPoint as world,random,stageAt} from './route.js'
 import {facades} from './milan-detail.js'
-import {parkLink,canalWidth,forecourt,headland,islandAt,cityLength,bridge,spacing,sightIslands,sightOffsets,waterways,bankAt,channel,sights,avenue,junction,coast,shore,avenues} from './city-route.js'
+import {alleyDistance,cutStreet,circleAt,parkLink,canalWidth,forecourt,headland,islandAt,cityLength,bridge,spacing,sightIslands,sightOffsets,waterways,bankAt,channel,sights,avenue,junction,coast,shore,avenues} from './city-route.js'
 
 // The block shares materials and textures across all visible streets.
 export function cityMaterial(uniforms){
@@ -144,6 +144,25 @@ export function cityBlock(start,material,forest,origin=0){
       }
     }
   }
+  const crossing=start+40
+  for(const lane of avenues){
+    if(cutStreet(crossing,origin+lane)){
+      for(let u=12;u<148;u+=4)frame(crossing,lane+u+2).box(0,0,0,4,.09,13,green)
+      for(let u=24;u<145;u+=30)if(alleyDistance(crossing,origin+lane+u)>13)
+        frame(crossing,lane+u).tree(0,0,0,1.4)
+    }
+    if(!circleAt(crossing,origin+lane))continue
+    const {ring}=frame(crossing,lane)
+    ring(0,.123,0,11,0,0,[.083,.082,.078],32)
+    ring(0,.124,0,4.25,.06,4.1,chalk,24)
+    ring(0,.185,0,4.1,0,0,chalk,24)
+    ring(0,.188,0,3.78,.052,0,green,24)
+    frame(crossing,lane).tree(0,.24,0,1.32)
+    for(let i=0;i<12;i++){
+      const a=i*tau/12
+      frame(crossing+7.8*Math.sin(a),lane+7.8*Math.cos(a)).box(0,.126,0,.16,.01,1.45,chalk,0,a)
+    }
+  }
   const canal=zone===5&&!origin
   if(channel(start,origin)){
     // A cut through the island. The asphalt meshes carry on across the water.
@@ -162,7 +181,7 @@ export function cityBlock(start,material,forest,origin=0){
     if(Math.abs(d+2-junction(d+2))<8)continue
     const v=(z,x,y)=>roadPoint(d+z,bankAt(d+z,l,origin)+x*canalWidth(d+z,l,origin)/11,y)
     b.face(v(0,-11,.052),v(0,11,.052),v(4,11,.052),v(4,-11,.052),[.018,.21,.26],4)
-    for(const k of [-11,11])b.face(v(0,k,0),v(0,k,.69),v(4,k,.69),v(4,k,0),stone)
+    for(const k of [-11,11])if(alleyDistance(d+2,origin+bankAt(d+2,l,origin)+k*canalWidth(d+2,l,origin)/11)>7)b.face(v(0,k,0),v(0,k,.69),v(4,k,.69),v(4,k,0),stone)
   }
   for(const side of [-1,1]){
     const inland=parkLink(start,side>0?origin:origin-spacing)
@@ -263,6 +282,7 @@ export function cityBlock(start,material,forest,origin=0){
       // Six colourways, varied eaves and shopfront widths from the lake kit.
       function plot(l,front){
         const n=Math.floor(d/20)+Math.abs(l)*5+(side>0?7:0)
+        if(l>150&&alleyDistance(d,origin+side*l)<24)return
         plots.push({d,l:origin+side*l,front:front*side,n:n+Math.abs(origin/100)})
       }
       if(!plaza&&!park){
@@ -289,6 +309,7 @@ export function cityBlock(start,material,forest,origin=0){
       // Waterfront residences, gardens and striped beach parasols.
       if(gap>=28&&d%40===10){
         for(const lane of [250,410,coast]){
+          if(alleyDistance(d,origin+side*(lane-32))<33)continue
           const block=frame(d,side*(lane-32))
           const height=5+((d+lane)%17)
           block.box(0,0,0,32,height,27,walls[(d+lane)%walls.length],1)
@@ -299,7 +320,7 @@ export function cityBlock(start,material,forest,origin=0){
           }else{
             for(let k=0;k<3;k++)block.box(0,height+.55+k*.74,0,28-k*7,.76,25-k*5,terracotta)
           }
-          if(lane!==coast){
+          if(lane!==coast&&alleyDistance(d,origin+side*(lane+27))>30){
             const villa=frame(d,side*(lane+27))
             villa.box(0,0,0,24,9,26,chalk,1)
             villa.box(0,9,0,25,.61,27,brick)
@@ -307,7 +328,7 @@ export function cityBlock(start,material,forest,origin=0){
         }
       }
       if(d%80===30){
-        for(const lane of [199,364,522])frame(d,side*lane).tree(0,0,0,1.45)
+        for(const lane of [199,364,522])if(alleyDistance(d,origin+side*lane)>10)frame(d,side*lane).tree(0,0,0,1.45)
         if(!bridge(junction(d),side>0?origin:origin-spacing))for(let i=0;i<3;i++){
           const tent=frame(d+i*7,side*599)
           tent.ring(0,0,0,.068,2.35,.068,chalk,6)
@@ -491,7 +512,6 @@ export function cityBlock(start,material,forest,origin=0){
       ring(0,25,9,4,8,0,brick,4)
     }
   }
-  const crossing=start+40
   if(junction(crossing)===crossing&&bridge(crossing,origin)){
     for(const dir of [-1,1]){
       for(let l=576;l<824;l+=4){

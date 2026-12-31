@@ -1,6 +1,6 @@
 import {surveyAt,islets,rim,piers} from './lagoon.js'
 import {roadPoint,heading,LENGTH,sections,clamp} from './route.js'
-import {parkLink,headland,islands,spacing,islandAt,avenueAt,bridge,sightIslands,highlights,sightOffsets,channel,waterways,bankAt,avenues,coast,shore,firstJunction,lastJunction,blockLength,sights} from './city-route.js'
+import {diagonals,diagonalAt,alleyDistance,through,circleAt,cutStreet,parkLink,headland,islands,spacing,islandAt,avenueAt,bridge,sightIslands,highlights,sightOffsets,channel,waterways,bankAt,avenues,coast,shore,firstJunction,lastJunction,blockLength,sights} from './city-route.js'
 import {clampMark} from './world-map.js'
 
 // Rotate the actual road survey into landscape orientation, without folding it.
@@ -71,7 +71,7 @@ export function bindAtlas(menu,canvas){
     const mid=nearest(...view.center),range=Math.hypot(w,h)*1.8/k+620
 
     const step=k<.3?48:10
-    const path=new Path2D(),main=new Path2D()
+    const minor=new Path2D(),path=new Path2D(),main=new Path2D()
     function line(p,a,b,l){
       p.moveTo(...project(a,l))
       for(let d=a+step;d<b;d+=step)p.lineTo(...project(d,l))
@@ -104,7 +104,11 @@ export function bindAtlas(menu,canvas){
     for(const l of avenues)line(l?path:main,lo,hi,l+origin)
     for(let j=firstJunction;j<=lastJunction;j+=blockLength){
       if(j<lo||j>hi)continue
-      transverse(path,j,origin-coast,origin+(bridge(j,origin)?spacing-coast:coast))
+      for(let i=1;i<avenues.length;i++){
+        const l=origin+avenues[i-1]
+        if(!cutStreet(j,l))transverse(path,j,l,origin+avenues[i])
+      }
+      if(bridge(j,origin))transverse(path,j,origin+coast,origin+spacing-coast)
     }
     // Draw the beaches and open sea beneath the road network.
     for(const side of [-1,1]){
@@ -134,6 +138,7 @@ export function bindAtlas(menu,canvas){
     const district=origin/spacing+2
     const roof=['#ae7955','#935c49','#bb7758','#92685a','#af8065'][district]
     function parcel(d,l,r,depth,color){
+      if(Math.abs(l)>175&&alleyDistance(d,origin+(l+r)/2)<depth+6)return
       ctx.beginPath()
       for(const [u,v] of [[-depth,l],[-depth,r],[depth,r],[depth,l]])
         ctx.lineTo(...project(d+u,origin+v))
@@ -160,9 +165,20 @@ export function bindAtlas(menu,canvas){
     }
     ctx.lineJoin=ctx.lineCap='round'
     const unit=Math.max(1,Math.min(1.9,1/k))
+    for(const e of diagonals){
+      minor.moveTo(...project(e.j,e.l))
+      for(let d=e.j+8;d<=e.j+160;d+=8)minor.lineTo(...project(d,diagonalAt(d,e)))
+    }
+    stroke(minor,'#2e2520',12*unit)
+    stroke(minor,'#ecce9f',7*unit)
     stroke(path,'#101619',11*unit);stroke(main,'#101619',14*unit)
     stroke(path,'#98a4aa',7*unit);stroke(main,'#e6ecea',10*unit)
     if(k>.6)stroke(main,'#84949a',.85)
+    for(const e of diagonals)for(const [j,l] of [[e.j,e.l],[e.j+160,e.r]]){
+      if(!circleAt(j,l))continue
+      ctx.beginPath();ctx.arc(...project(j,l),Math.max(7,1.4/k),0,Math.PI*2)
+      ctx.fillStyle='#446044';ctx.fill();ctx.lineWidth=Math.max(3,1/k);ctx.strokeStyle='#efd294';ctx.stroke()
+    }
     if(flag!=null){
       const route=new Path2D()
       let lane=avenueAt(state.l),at=state.d
@@ -175,6 +191,7 @@ export function bindAtlas(menu,canvas){
         let pick,cost=Infinity
         for(let j=firstJunction;j<=lastJunction;j+=blockLength){
           const {from,to}=islandAt(lane)
+          if(!through(j,islandAt(lane).x)||!through(j,islandAt(next).x))continue
           if(j<from||j>=to||link&&!bridge(j,Math.min(islandAt(lane).x,islandAt(next).x)))continue
           const score=Math.abs(j-at)*1.1+Math.abs(j-flag)
           if(score<cost){pick=j;cost=score}

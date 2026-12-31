@@ -1,5 +1,5 @@
 import {axes} from './lagoon.js'
-import {forecourt,bridge,spacing,sightIslands,islandAt,channel,avenue,avenueAt,junction,coast,shore,sights} from './city-route.js'
+import {circleAt,forkAt,cutStreet,alleyDistance,avenues,forecourt,bridge,spacing,sightIslands,islandAt,channel,avenue,avenueAt,junction,coast,shore,sights} from './city-route.js'
 import {LENGTH,clamp} from './route.js'
 
 const {abs,sign,min,max,sin,cos,hypot}=Math
@@ -35,6 +35,12 @@ export function cityContact(s){
   }
   const origin=islandAt(s.l).x,local=s.l-origin,lane=a-origin
   const x=s.l-a,z=(s.d-j)*scale
+  if(circleAt(j,a)&&Math.hypot(x,s.d-j)<12){
+    const n=Math.hypot(x,s.d-j)
+    if(n<4.15+halfX)push(n?x/n:1,n?(s.d-j)/n:0,4.15+halfX-n)
+    return
+  }
+  if(abs(local)>235&&abs(local)<583&&alleyDistance(s.d,s.l)<5.4)return
   if(channel(s.d,origin)){
     push(-sign(x),0,abs(x)+halfX-7.13)
     return
@@ -47,13 +53,14 @@ export function cityContact(s){
     const base=Math.floor(s.d/80)*80+30
     if(!bridge(junction(base),local>0?origin:origin-spacing))for(let i=0;i<3;i++)post(base+i*7,origin+sign(local)*599)
   }else{
-    const dx=abs(x)+halfX-10.9,dz=abs(z)+halfZ-8.6*scale
+    const blocked=abs(local)>249&&cutStreet(j,origin+avenues.find(l=>l<=local&&l+160>local))
+    const dx=abs(x)+halfX-10.9,dz=blocked?Infinity:abs(z)+halfZ-8.6*scale
     if(dx>0&&dz>0){
       if(dx<dz)push(-sign(x),0,dx)
       else push(0,-sign(z),dz)
     }
   }
-  if(abs(x)>15)return
+  if(abs(x)>15||forkAt(j,a))return
   for(const dir of [-1,1]){
     post(j-dir*7.1,a+dir*5.3)
     if(lane*dir> -coast)post(j-dir*6.7,a-dir*5.6)

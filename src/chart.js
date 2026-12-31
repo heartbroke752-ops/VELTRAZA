@@ -1,4 +1,4 @@
-import {islands,bridge,spacing,sightIslands,channel,waterways,bankAt,sightOffsets,milan,sights,avenues,coast,junction} from './city-route.js'
+import {diagonals,diagonalAt,cutStreet,islands,bridge,spacing,sightIslands,channel,waterways,bankAt,sightOffsets,milan,sights,avenues,coast,junction} from './city-route.js'
 import {roadPoint as world,CHUNK,roadPoint,groundPoint,creekWidth,creeks,bridges,tunnels,ranges} from './route.js'
 import {cuts} from './scatter.js'
 
@@ -148,7 +148,15 @@ export class Chart{
         const end=bridge(at,x)?spacing-coast:coast
         for(let l=-coast;l<=end;l+=10){
           const p=roadPoint(at,l)
-          if(l===-coast)c.moveTo(p.x,p.z)
+          if(l===-coast||cutStreet(at,x+avenues.filter(v=>v<l).at(-1)))c.moveTo(p.x,p.z)
+          else c.lineTo(p.x,p.z)
+        }
+      }
+      for(const e of diagonals){
+        if(e.x!==x||Math.abs(e.j-d)>800)continue
+        for(let t=e.j;t<=e.j+160;t+=8){
+          const p=roadPoint(t,diagonalAt(t,e))
+          if(t===e.j)c.moveTo(p.x,p.z)
           else c.lineTo(p.x,p.z)
         }
       }

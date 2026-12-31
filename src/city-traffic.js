@@ -1,5 +1,5 @@
 import {axes,directionAt} from './lagoon.js'
-import {islandAt,allLanes,avenue,blockLength,firstJunction,lastJunction} from './city-route.js'
+import {forkAt,circleAt,junction,avenueAt,islandAt,allLanes,avenue,blockLength,firstJunction,lastJunction} from './city-route.js'
 import {clamp,heading,random,LENGTH} from './route.js'
 
 const lanes=allLanes.flatMap(a=>a===avenue?[a+2]:a===-avenue?[a-2]:[a-2,a+2])
@@ -117,7 +117,7 @@ function plan(s){
   for(const t of s.traffic){
     if(t.wrecked)continue
     const j=nextStop(t.d,t.sign)
-    let speed=min(t.desired,t.loop!=null?loopLimit(t,s.time):j==null?Infinity:
+    let speed=min(t.desired,t.loop!=null?loopLimit(t,s.time):j==null?Infinity:forkAt(j,avenueAt(t.lane))?6:
       limitAt(j,s.time,false,(j-t.d)*t.sign-12,t.speed))
     const c=cos(t.pathAngle??t.yaw)*t.sign,b=sin(t.pathAngle??t.yaw)*t.sign
     for(const other of s.traffic){
@@ -165,7 +165,13 @@ export function updateCity(s,dt,create){
       }else{
         t.d+=travel*t.sign/axes(t.d,t.l).along
         if(t.d<islandAt(t.l).from+4||t.d>islandAt(t.l).to-4){t.active=false;continue}
-        t.l+=(t.lane-t.l)*min(1,dt*2);t.yaw*=max(0,1-dt*3)
+        const j=junction(t.d),u=(t.d-j)/19
+        if(abs(u)<1&&circleAt(j,avenueAt(t.lane))){
+          t.l=t.lane+t.sign*5.5*(1-u*u)**2
+          t.yaw=directionAt(t.d,t.l,Math.atan(-t.sign*22*u*(1-u*u)/19))
+        }else{
+          t.l+=(t.lane-t.l)*min(1,dt*2);t.yaw*=max(0,1-dt*3)
+        }
       }
       const da=heading(t.d,t.l)+t.yaw+(t.sign<0?PI:0)-old
       t.rot=dt?Math.atan2(sin(da),cos(da))/dt:0
