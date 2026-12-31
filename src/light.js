@@ -245,7 +245,7 @@ vec3 atmosphere(vec3 d){
   float angle=d.y*inversesqrt(max(.00001,1.-d.y*d.y));
   vec3 sky=air(d,u);
   vec3 c=sky;
-  ${milan?'c=mix(mist,sky,smoothstep(.0,.22,angle));':'if(angle<.423)c=mountain(d,u,angle+eyePos.y*.000065,sky);'}
+  ${milan?'if(angle<.423)c=mix(sky,mountain(d,u,angle+eyePos.y*.000065,sky),smoothstep(-.32,.55,-d.z-.64*d.x));':'if(angle<.423)c=mountain(d,u,angle+eyePos.y*.000065,sky);'}
   return c;
 }
 uniform sampler2D onda;

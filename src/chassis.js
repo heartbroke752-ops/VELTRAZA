@@ -1,4 +1,4 @@
-import {axes,rates} from './lagoon.js'
+import {axes,rates,hillside} from './lagoon.js'
 import {milan} from './city-route.js'
 import {lineup} from './motor.js'
 import {resetRide,sampleRide} from './ride.js'
@@ -178,8 +178,9 @@ export function stepChassis(s,input,dt){
   s.brake=damp(s.brake,stop,26,dt)
   s.angle=damp(s.angle,turn,auto?19:turn===0?13.4:turn*s.angle<0?11.2:7.8,dt)
   const u=s.vel,v=s.sideVel,r=s.rot,speed=abs(u)
-  const slope=grade(s.d)
-  const incline=milan?0:bank(s.d)-.00234*s.l
+  const hill=milan&&s.l< -2230?hillside(s.d,s.l,0):null
+  const slope=hill?hill[0]:grade(s.d)
+  const incline=milan?(hill?hill[1]:0):bank(s.d)-.00234*s.l
   const frame=milan?axes(s.d,s.l):null
   const rRoad=frame?frame.heading:heading(s.d)
   const cy=cos(s.yaw),sy=sin(s.yaw)

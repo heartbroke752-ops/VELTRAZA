@@ -54,7 +54,10 @@ export function cityContact(s){
   })
   for(const [id,[at]] of sights.entries())if(sightIslands[id]===origin)
     wall(at+105,origin+sightOffsets[id],0,Math.min(29,abs(sightOffsets[id])-10),30)
-  const {junctions}=quarter(Math.floor(s.d/80)*80,origin)
+  const chunk=Math.floor(s.d/80)*80
+  const {junctions}=quarter(chunk,origin)
+  for(const z of [chunk-80,chunk,chunk+80])for(const p of quarter(z,origin).trees)
+    if(abs(p.l-s.l)<8&&abs(p.d-s.d)<8)post(p.d,p.l,.24)
   for(const n of junctions){
     if(n.circle)post(n.d,n.l,4.2)
     if(n.signal)for(const dir of [-1,1]){

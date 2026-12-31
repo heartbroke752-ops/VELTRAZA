@@ -1,3 +1,4 @@
+import {hillside} from './lagoon.js'
 import {StreetLife} from './street-life.js'
 import * as city from './milan.js'
 import {loadBike} from './bike.js'
@@ -402,7 +403,8 @@ export class Renderer {
     const a=heading(d,l)+(s.yaw||0)
     this.car.position.copy(roadPoint(d,l,milan?.009:-.00117*l*l+.009))
     const along=Math.cos(s.yaw||0),across=Math.sin(s.yaw||0)
-    this.car.rotation.set(Math.atan(grade(d)*along+bank(d)*across),-a,Math.atan(bank(d)*along-grade(d)*across),'YXZ')
+    const [pitch,roll]=milan?hillside(d,l,s.yaw||0):[grade(d)*along+bank(d)*across,bank(d)*along-grade(d)*across]
+    this.car.rotation.set(Math.atan(pitch),-a,Math.atan(roll),'YXZ')
     const brake=s.brakeLight??s.brake??0,light=Math.max(this.u.under.value,s.lamps||0,this.u.dusk.value*.62,this.u.rainCloud.value*.895)
     this.car.pose(s.rearWheel??s.wheel??0,s.steer||0,(s.pitch||0)*1.6,(s.roll||0)*1.55,s.heave||0,brake,light,s.reverseLight,s.frontWheel,s.ride,shutter?s:null)
     setCoat(this.car.params,s)
@@ -471,7 +473,8 @@ export class Renderer {
       }
       const a=heading(t.d,t.l)+(t.sign<0?Math.PI:0)+t.yaw
       roadPoint(t.d,t.l,milan?.009:-.00117*t.l*t.l+.009,car.position)
-      car.rotation.set(Math.atan(grade(t.d))*t.sign,-a,Math.atan(bank(t.d))*t.sign,'YXZ')
+      const slopes=milan?hillside(t.d,t.l,t.yaw):[grade(t.d),bank(t.d)]
+      car.rotation.set(Math.atan(slopes[0])*t.sign,-a,Math.atan(slopes[1])*t.sign,'YXZ')
       if(!car.data.lite){
         car.params.playerPos.value.copy(car.position)
         car.params.playerDir.value.set(Math.sin(a),0,-Math.cos(a))
@@ -528,9 +531,10 @@ export class Renderer {
       cam.position.copy(this.car.position)
       cam.position.x-=Math.sin(rot)*z
       cam.position.z+=Math.cos(rot)*z
-      cam.position.y+=y-g*along*z+(s.shake||0)
+      const rise=milan?hillside(d,l,turn)[0]:g*along
+      cam.position.y+=y-rise*z+(s.shake||0)
       cam.fov=v.fov+(relAspect-1)*(look?8:14)+speed*6
-      cam.rotation.set(Math.atan(g*along)-v.tilt+(s.pitch||0)*.32,-da,(s.camRoll||0)+bank(d)*along*.48,'YXZ')
+      cam.rotation.set(Math.atan(rise)-v.tilt+(s.pitch||0)*.32,-da,(s.camRoll||0)+bank(d)*along*.48,'YXZ')
     }
     cam.updateProjectionMatrix();cam.updateMatrixWorld()
     this.u.eyePos.value.copy(cam.position)

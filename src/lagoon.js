@@ -63,7 +63,7 @@ const slope=x=>(tide(x+.1)-tide(x-.1))*5
 const origin=across(0,0)
 export function cityPoint(d,l,h,target){
   const x=across(d,l)-origin
-  return target.set(x,3+h,-d-tide(x))
+  return target.set(x,3+h+elevation(d,l),-d-tide(x))
 }
 export function surveyAt(x,z){
   const d=-z-tide(x)
@@ -112,3 +112,28 @@ export const piers=[
   [-360,220,32,444],[-145,284,32,385],[60,243,26,458],
   [249,212,28,380],[423,153,28,354],[-80,510,710,19]
 ]
+
+// The western approach stays level through town and over the bridge decks.
+// A raised cosine gives both ends of each slope a horizontal tangent.
+export function elevation(d,l){
+  if(l<=-3425||l>=-2230||d<=3700||d>=5440)return 0
+  d=contourStation(d,l)
+  const ridge=-2800
+  const t=(l-ridge)/(l<ridge?ridge+3425:-2230-ridge)
+  return 88*sin(Math.PI*(d-3700)/1740)**2*(.5+.5*cos(Math.PI*t))
+}
+export function hillside(d,l,yaw){
+  if(l< -3425||l> -2230||d<3700||d>5440)return [0,0]
+  const f=axes(d,l),v=rates(f,cos(yaw),sin(yaw)),r=rates(f,-sin(yaw),cos(yaw))
+  const a=elevation(d+.5,l)-elevation(d-.5,l),b=elevation(d,l+.5)-elevation(d,l-.5)
+  return [a*v.d+b*v.l,a*r.d+b*r.l]
+}
+
+export function contourStation(d,l){
+  // Skew the height contours with the boulevard so the climb runs
+  // along the road, keeping its cross slope shallow through the bends.
+  const rise=min(1,(d-3700)/300,(5440-d)/300)
+  const skew=.65+.8*max(0,min(1,(4550-d)/200))
+  d+=skew*rise*rise*(3-2*rise)*60*Math.tanh((l+2800)/60)
+  return d
+}

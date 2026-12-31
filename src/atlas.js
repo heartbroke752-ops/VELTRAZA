@@ -1,7 +1,7 @@
-import {surveyAt,islets,rim,piers} from './lagoon.js'
+import {contourStation,surveyAt,islets,rim,piers} from './lagoon.js'
 import {roadPoint,heading,LENGTH,sections,clamp} from './route.js'
 import {parkLink,headland,islands,spacing,islandAt,sightIslands,highlights,sightOffsets,shore,sights} from './city-route.js'
-import {roads,nodes,lots,along,itinerary,nearestStreet} from './quarters.js'
+import {roads,nodes,lots,quarter,itinerary,nearestStreet} from './quarters.js'
 import {clampMark} from './world-map.js'
 
 // Rotate the actual road survey into landscape orientation, without folding it.
@@ -22,7 +22,7 @@ export function atlasMarkup(menu,bookmark,event){
   return '<canvas id="routeMap" aria-label="Milan street map"></canvas>'+
     '<header><b>LAGUNA</b><span>'+islandAt(menu.app.state.l).name+'</span></header>'+
     '<aside>'+(!event?'<details><summary>Locations</summary><nav>'+button('beach','Lido beach')+button('lookouts','Scenic starts')+sections.map((v,i)=>button('sector-'+i,v.name)).join('')+(bookmark?button('bookmark','Saved drive'):'')+'</nav></details>':'')+button('back','Close ×')+'</aside>'+
-    '<div class="monuments"><strong>LANDMARKS</strong>'+highlights.map((id,n)=>'<button data-action="site-'+id+'" '+(event?'disabled':'')+'><i>0'+(n+1)+'</i>'+sights[id][1]+'</button>').join('')+'</div>'+
+    '<div class="monuments"><strong>LANDMARKS</strong>'+highlights.map((id,n)=>'<button data-action="site-'+id+'" '+(event?'disabled':'')+'><i>0'+(n+1)+'</i>'+sights[id][1]+'</button>').join('')+(!event?'<button id="ridge"><i>△</i>Monte Verde</button>':'')+'</div>'+
     '<section><button id="overview" aria-label="Entire city">▦</button><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="homeMap" aria-label="Center on car">◎</button></section>'+
     '<footer><span id="mapStatus"></span>'+(flag?button('mapGo','Drive there')+button('mapJump','Jump there')+button('mapClear','Clear'):'')+'</footer>'
 }
@@ -56,15 +56,15 @@ export function bindAtlas(menu,canvas){
     ctx.strokeStyle='#cbe3ed0b';ctx.stroke()
     ctx.save()
     ctx.translate(x,y);ctx.scale(k,k)
-    ctx.fillStyle='#6f7cb0'
+    ctx.fillStyle='#0b202c'
     ctx.fillRect(-20000,-20000,40000,40000)
     ctx.save()
     ctx.rotate(angle)
     for(const island of islets){
       ctx.beginPath()
       for(let i=0;i<32;i++)ctx.lineTo(...rim(island,i))
-      ctx.closePath();ctx.fillStyle='#9bbd68';ctx.fill()
-      ctx.strokeStyle='#d5bf80';ctx.lineWidth=10;ctx.stroke()
+      ctx.closePath();ctx.fillStyle='#365b4c';ctx.fill()
+      ctx.strokeStyle='#72917f';ctx.lineWidth=10;ctx.stroke()
     }
     ctx.fillStyle='#a6977b'
     for(const [x,z,w,h] of piers)ctx.fillRect(x-w/2,z-h/2,w,h)
@@ -76,7 +76,7 @@ export function bindAtlas(menu,canvas){
       ctx.beginPath()
       for(let l=shore;l<=spacing-shore;l+=5)ctx.lineTo(...project(d,origin+l))
       for(let l=spacing-shore;l>=shore;l-=5)ctx.lineTo(...project(d+80,origin+l))
-      ctx.fillStyle='#8fae62';ctx.fill()
+      ctx.fillStyle='#355549';ctx.fill()
     }
     const lo=Math.max(from,Math.floor((mid-range)/20)*20),hi=Math.min(to,mid+range)
     if(hi<=lo)continue
@@ -86,10 +86,10 @@ export function bindAtlas(menu,canvas){
       for(let l=-shore;l<=shore;l+=25)ctx.lineTo(...project(end+dir*headland(l,origin,dir),origin+l))
       for(let l=shore;l>=-shore;l-=25)ctx.lineTo(...project(end,origin+l))
       ctx.closePath()
-      ctx.fillStyle='#8fae62';ctx.fill()
-      ctx.strokeStyle='#c8ad78';ctx.lineWidth=14;ctx.stroke()
+      ctx.fillStyle='#355549';ctx.fill()
+      ctx.strokeStyle='#8d9e95';ctx.lineWidth=14;ctx.stroke()
     }
-    for(const [extent,color] of [[shore,'#c3a16c'],[599,k<.13?'#d58a74':'#768457']]){
+    for(const [extent,color] of [[shore,'#9caa9d'],[599,'#303b40']]){
       ctx.beginPath()
       for(let d=lo;d<hi;d+=16)ctx.lineTo(...project(d,origin-extent))
       for(let l=-extent;l<extent;l+=16)ctx.lineTo(...project(hi,origin+l))
@@ -98,7 +98,33 @@ export function bindAtlas(menu,canvas){
       ctx.closePath();ctx.fillStyle=color;ctx.fill()
     }
     }
-    const palette=['#e08a70','#d57966','#e59a78','#cf8272','#dd9078','#edb48c']
+    // Contours follow the two sides of the raised cosine ridge.
+    for(let level=2;level<88;level+=7){
+      ctx.beginPath()
+      for(const side of [-1,1])for(let i=0;i<=100;i++){
+        const span=1740*Math.acos(Math.sqrt(level/88))/Math.PI
+        const d=4570+side*span*(2*i/100-1)
+        const ridge=-2800
+        const maxHeight=88*Math.sin(Math.PI*(d-3700)/1740)**2
+        const r=Math.acos(clamp(2*level/maxHeight-1,-1,1))/Math.PI
+        const l=ridge+(side<0?-3425-ridge:-2230-ridge)*r
+        let station=d
+        for(let step=0;step<5;step++)station+=d-contourStation(station,l)
+        ctx.lineTo(...project(station,l))
+      }
+      ctx.closePath();ctx.fillStyle=level===2?'#234638':'#89b77c0a';ctx.fill()
+      ctx.strokeStyle='#a2d9a04a';ctx.lineWidth=Math.max(1,.72/k);ctx.stroke()
+    }
+    if(k>.16){
+      ctx.fillStyle='#66986e'
+      for(const {x,from,to} of islands)for(let j=from;j<to;j+=80){
+        if(Math.abs(j-mid)>range)continue
+        for(const p of quarter(j,x).trees){
+          ctx.beginPath();ctx.arc(...project(p.d,p.l),3.1*p.k,0,2*Math.PI);ctx.fill()
+        }
+      }
+    }
+    const palette=['#47545b','#536065','#43505a','#596369','#465256','#404d52']
     const tiles=palette.map(()=>new Path2D())
     for(const p of lots){
       if(p.style<.09||Math.abs(p.d-mid)>range)continue
@@ -132,8 +158,8 @@ export function bindAtlas(menu,canvas){
     }
     ctx.lineJoin=ctx.lineCap='round'
     const unit=Math.max(1,Math.min(1.9,1/k))
-    paths.forEach((p,i)=>stroke(p,'#493f38',(8+i*3)*unit))
-    paths.forEach((p,i)=>stroke(p,['#e9c8ab','#fae4c2','#fff3d7'][i],(6+i*2)*unit))
+    paths.forEach((p,i)=>stroke(p,'#192429',(10+i*4)*unit))
+    paths.forEach((p,i)=>stroke(p,['#93a5aa','#d1d9d6','#fff2cc'][i],(6+i*3)*unit))
     for(const n of nodes)if(n.circle){
       ctx.beginPath();ctx.arc(...project(n.d,n.l),Math.max(7,1/k),0,Math.PI*2)
       ctx.fillStyle='#496541';ctx.fill();ctx.lineWidth=Math.max(3,.7/k);ctx.strokeStyle='#efd294';ctx.stroke()
@@ -141,7 +167,7 @@ export function bindAtlas(menu,canvas){
     if(flag!=null){
       const route=new Path2D(),points=itinerary(state,{d:flag,l:menu.markLane||0})
       for(let i=1;i<points.length;i++)trace(route,points[i-1],points[i])
-      stroke(route,'#7438cf',7*unit);stroke(route,'#c18aff',4*unit)
+      stroke(route,'#092f38',7*unit);stroke(route,'#52f8ce',4*unit)
     }
     ctx.restore()
     function dot(a,b,r,color){
@@ -157,6 +183,14 @@ export function bindAtlas(menu,canvas){
       label(u,v,'L I D O   B E A C H','#fff8da')
     }
     pins.length=0
+    if(!event){
+      const [a,b]=screen(4280,-2800)
+      pins.push({a,b,id:-1,width:48})
+      dot(a,b,9,'#102b23')
+      ctx.fillStyle='#a0e896';ctx.beginPath()
+      ctx.moveTo(a,b-6);ctx.lineTo(a+6,b+4);ctx.lineTo(a-6,b+4);ctx.fill()
+      label(a,b+23,'Monte Verde','#b5eaa5')
+    }
     for(const [id,[d,name]] of sights.entries()){
       if(k<.22&&!highlights.includes(id))continue
       const [a,b]=screen(d+105,sightIslands[id]+sightOffsets[id])
@@ -167,7 +201,7 @@ export function bindAtlas(menu,canvas){
     }
     if(flag!=null){
       const [a,b]=screen(flag,menu.markLane||0)
-      dot(a,b,10,'#171320');dot(a,b,7,'#c18aff')
+      dot(a,b,10,'#171320');dot(a,b,7,'#52f8ce')
       label(a,b-16,'WAYPOINT','#e3caff')
     }
     const [a,b]=screen(state.d,state.l)
@@ -220,8 +254,8 @@ export function bindAtlas(menu,canvas){
   canvas.onpointerup=e=>{
     pointers.delete(e.pointerId)
     if(!moved&&!event){
-      const pin=pins.find(({a,b,width})=>Math.hypot(e.clientX-a,e.clientY-b)<15||Math.abs(e.clientX-a)<width&&Math.abs(e.clientY-b+20)<10)
-      if(pin){menu.act('site-'+pin.id);return}
+      const pin=pins.find(({a,b,width,id})=>Math.hypot(e.clientX-a,e.clientY-b)<15||Math.abs(e.clientX-a)<width&&Math.abs(e.clientY-b+(id===-1?-20:20))<10)
+      if(pin){if(pin.id===-1)ridge();else menu.act('site-'+pin.id);return}
       const {d,l}=unproject((e.clientX-x)/k,(e.clientY-y)/k)
       const island=islandAt(l)
       if(Math.abs(l-island.x)>shore||d<island.from||d>=island.to)return
@@ -231,6 +265,11 @@ export function bindAtlas(menu,canvas){
       menu.placed()
     }
   }
+  function ridge(){
+    menu.mark=4280;menu.markLane=-2800;menu.placed()
+  }
+  const summit=root.querySelector('#ridge')
+  if(summit)summit.onclick=ridge
   root.querySelector('#plus').onclick=()=>zoom(1.4)
   root.querySelector('#minus').onclick=()=>zoom(1/1.4)
   root.querySelector('#overview').onclick=()=>{view.overview=true;paint()}

@@ -2,7 +2,7 @@
 // are constraints, not templates for local street or house placement.
 import {islands,sights,sightIslands,sightOffsets,bridge,spacing,milan} from './city-route.js'
 const {hypot,abs,min,max,atan2}=Math
-let seed=16714
+let seed=81754
 const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 export const roads=[],nodes=[],lots=[]
 const buckets=new Map(),parcels=new Map()
@@ -53,7 +53,7 @@ export function nearbyLots(d,l,fn){
 const blocks=new Map()
 export function quarter(start,x){
   const k=start*10000+x
-  if(!blocks.has(k))blocks.set(k,{streets:[],homes:[],junctions:[]})
+  if(!blocks.has(k))blocks.set(k,{streets:[],homes:[],junctions:[],trees:[]})
   return blocks.get(k)
 }
 const dist=(a,b)=>hypot(a.d-b.d,a.l-b.l)
@@ -92,10 +92,24 @@ function layout({from,to,x}){
         if(side===-1)join(docks.get(d*10000+x-830),p,left,5.5,'bridge')
       }
     }
+    // A climbing road loops back to the boulevard at both ends.
+    if(x===-2800&&side===-1){
+      const turns=[[3750,230],[3890,435],[4040,472],[4150,250],[4290,195],
+        [4390,394],[4490,477],[4620,416],[4760,206],[4880,215],[5020,404],[5190,445],[5340,235]]
+      const ends=points.filter(p=>p.l<x)
+      const anchor=d=>ends.reduce((a,b)=>abs(a.d-d)<abs(b.d-d)?a:b)
+      let prev=anchor(3750)
+      for(const [d,r] of turns){
+        const next=add(d,r)
+        connect(prev,next,4.45);prev=next
+      }
+      connect(prev,anchor(5340),4.45)
+    }
     // Unequal parcels grow from scattered centres. A minimum spanning
     // tree connects the neighbourhood, then short chords close the loops.
     for(let i=0;i<(to-from)*.38;i++){
       const d=from+26+random()*(to-from-52),l=110+random()*478
+      if(x===-2800&&d>3700&&side<0)continue
       const gap=94+random()*56
       if(points.every(p=>dist(p,{d,l:x+side*l})>gap))add(d,l)
     }
@@ -116,6 +130,7 @@ function layout({from,to,x}){
     options.sort((a,b)=>a.length-b.length)
     for(const {a,b,length} of options){
       const required=root(a)!==root(b)
+      if(!required&&x===-2800&&max(a.d,b.d)>3700)continue
       if(!required&&(length>207||a.links.length>=4||b.links.length>=4||random()<.32))continue
       if(local.some(e=>e.a===a&&e.b===b||e.a===b&&e.b===a||
         orient(a,b,e.a)*orient(a,b,e.b)<0&&orient(e.a,e.b,a)*orient(e.a,e.b,b)<0))continue
@@ -154,6 +169,7 @@ function build(){
       let occupied=false
       nearbyLots(d,l,p=>{if(hypot(p.d-d,p.l-l)<21)occupied=true})
       if(occupied)continue
+      if(x===-2800&&d>3730&&random()<.87)continue
       const p={d,l,width,depth,angle:e.angle,n:Math.floor(random()*180),side,style:random(),x}
       lots.push(p);put(parcels,key(d,l),p)
       quarter(Math.floor(d/80)*80,x).homes.push(p)
@@ -162,7 +178,7 @@ function build(){
   // Back courts follow the same frontage as their street. Leave the
   // waterfront, monument squares and occasional gardens open.
   for(const front of lots.slice()){
-    if(front.style<.15)continue
+    if(front.style<.15||front.x===-2800&&front.d>3700)continue
     const {x,side,angle}=front,region=islands[x/spacing+2]
     const shift=side*(26+random()*5)
     const d=front.d-Math.sin(angle)*shift,l=front.l+Math.cos(angle)*shift
@@ -174,6 +190,22 @@ function build(){
     const p={...front,d,l,depth:21,width:22,n:Math.floor(random()*180),court:true,style:.6}
     lots.push(p);put(parcels,key(d,l),p)
     quarter(Math.floor(d/80)*80,x).homes.push(p)
+  }
+  // Plant matching rows outside the kerb. The collision model and map
+  // use these same centres, including the gaps at street mouths.
+  for(const e of roads){
+    if(e.kind==='bridge')continue
+    const woods=e.x===-2800&&e.a.d>3650
+    if(!woods&&e.kind!=='main'&&e.id%3!==0)continue
+    const spacing=woods?13:e.kind==='main'?24:33
+    for(let t=20;t<e.length-16;t+=spacing)for(const side of [-1,1]){
+      const offset=e.w+(woods?4+random()*6:3.7)
+      const {d,l}=along(e,t,side*offset)
+      if(abs(l-e.x)>600||nearestStreet(d,l).distance<offset-.3||reserve(d,l,e.x,0))continue
+      let clear=true
+      nearbyLots(d,l,p=>{if(hypot(d-p.d,l-p.l)<10.4)clear=false})
+      if(clear)quarter(Math.floor(d/80)*80,e.x).trees.push({d,l,k:woods?1.7+random():1.52+random()*.25})
+    }
   }
 }
 if(milan)build()

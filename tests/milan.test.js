@@ -230,3 +230,28 @@ test('Grand Canal has continuous open water with bridges along its length',async
   }
   assert.ok(links>=8)
 })
+
+test('Monte Verde climbs above the lagoon and meets every bridge at sea level',async()=>{
+  const {elevation,hillside,directionAt}=await import('../src/lagoon.js')
+  const {quarter}=await import('../src/quarters.js')
+  let peak=0,trees=0
+  for(const e of roads)if(e.x===-2800){
+    for(let t=0;t<=e.length;t+=5){
+      const {d,l}=along(e,t)
+      const h=elevation(d,l)
+      if(e.kind==='bridge')assert.equal(h,0)
+      assert.equal(roadPoint(d,l).y,3+h)
+      const [grade]=hillside(d,l,directionAt(d,l,e.angle))
+      assert.ok(Math.abs(grade)<.3)
+      peak=Math.max(peak,h)
+    }
+  }
+  assert.ok(peak>80)
+  assert.ok(Math.abs(hillside(4280,-2799,0)[1])<.03)
+  for(let d=2880;d<5440;d+=80)for(const p of quarter(d,-2800).trees){
+    const near=nearestStreet(p.d,p.l)
+    assert.ok(near.distance>near.e.w+1.4)
+    trees++
+  }
+  assert.ok(trees>600)
+})

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {islets,rim,piers} from './lagoon.js'
+import {elevation,islets,rim,piers} from './lagoon.js'
 import {common} from './light.js'
 import {Batch} from './road.js'
 import {CHUNK,roadPoint as world,random,stageAt} from './route.js'
@@ -150,11 +150,14 @@ export function cityBlock(start,material,forest,origin=0){
   }
   const crossing=start+40
   const {streets,homes,junctions}=quarter(start,origin)
+  const upland=origin===-2800&&start>=3680
+  for(const p of quarter(start,origin).trees)frame(p.d,p.l-origin).tree(0,0,0,p.k)
   // Continuous ground with sand only on the exposed banks.
-  for(let l=-shore;l<shore;l+=25)for(let z=0;z<80;z+=20){
-    const beach=Math.abs(l+12.5)>600&&!parkLink(start,l<0?origin-spacing:origin)
-    const v=(a,c)=>roadPoint(start+z+a,l+c,-.06)
-    b.face(v(0,0),v(0,25),v(20,25),v(20,0),beach?[.82,.63,.37]:[.19,.29,.11],beach?7:0)
+  const dx=upland?10:25,dz=upland?8:20
+  for(let l=-shore;l<shore;l+=dx)for(let z=0;z<80;z+=dz){
+    const beach=Math.abs(l+dx*.5)>600&&!parkLink(start,l<0?origin-spacing:origin)
+    const v=(a,c)=>roadPoint(start+z+a,l+c,upland?-.14:-.06)
+    b.face(v(0,0),v(0,dx),v(dz,dx),v(dz,0),beach?[.82,.63,.37]:upland?[.135,.226,.065]:[.19,.29,.11],beach?7:0)
   }
   for(const {e,lo,hi} of streets){
     if(e.kind==='bridge')continue
@@ -349,6 +352,7 @@ export function cityBlock(start,material,forest,origin=0){
   // centimetre of a footprint once, and discard the cache with this batch.
   const tmp=new T.Vector3(),positions=new Map()
   for(let i=0;i<b.pos.length;i+=3){
+    b.pos[i+1]+=elevation(-b.pos[i+2],b.pos[i])
     const key=Math.round(b.pos[i]*100)*2000000+Math.round(b.pos[i+2]*100)
     const cached=positions.get(key)
     if(cached!==undefined){
