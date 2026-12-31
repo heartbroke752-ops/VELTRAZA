@@ -1,8 +1,8 @@
 import {axes,directionAt} from './lagoon.js'
-import {forkAt,circleAt,junction,avenueAt,islandAt,allLanes,avenue,blockLength,firstJunction,lastJunction} from './city-route.js'
+import {avenue,blockLength,firstJunction} from './city-route.js'
+import {nodes,roads,along} from './quarters.js'
 import {clamp,heading,random,LENGTH} from './route.js'
 
-const lanes=allLanes.flatMap(a=>a===avenue?[a+2]:a===-avenue?[a-2]:[a-2,a+2])
 const {abs,min,max,sin,cos,PI,sqrt}=Math
 const wrap=(v,n)=>((v%n)+n)%n
 // Adjacent intersections have offset cycles. Each row gives its
@@ -24,9 +24,9 @@ export function limitAt(j,time,cross,gap,v){
   return stopSpeed(gap-1.6)
 }
 export function nextStop(d,sign){
-  const n=(d+sign*11.55-firstJunction)/blockLength
-  const j=firstJunction+(sign>0?Math.ceil(n):Math.floor(n))*blockLength
-  return j<firstJunction||j>lastJunction?null:j
+  let best=null
+  for(const n of nodes)if(n.signal&&n.l===0&&(n.d-d)*sign>=11.55&&(best==null||(best-n.d)*sign>0))best=n.d
+  return best
 }
 
 // Circulating routes turn right at the two outer avenues. Parametric
@@ -61,70 +61,62 @@ function loopLimit(t,time){
   return min(turn,limitAt(j,time,true,center-12,t.speed),limitAt(j,time,true,gap,t.speed))
 }
 
+function place(t){
+  const e=t.edge,sign=t.sign
+  const target=sign>0?e.b:e.a,start=sign>0?e.a:e.b
+  const r=target.circle?e.length-t.q:start.circle?t.q:100
+  const bias=1.7+5.5*max(0,1-(r/19)**2)**2
+  const p=along(e,sign>0?t.q:e.length-t.q,sign*bias)
+  t.d=p.d;t.l=p.l;t.pathAngle=e.angle
+  t.yaw=directionAt(p.d,p.l,e.angle)
+}
 function maintain(s,create){
   const list=s.traffic
   for(let i=list.length-1;i>=0;i--){
     const t=list[i]
-    if(!t.active||(t.loop==null?abs(t.l-s.l)>260:abs(s.l)>350)||abs((t.loop!=null?t.loop+80:t.d)-s.d)>460||t.d<2||t.d>LENGTH-2){
-      t.active=false;list.splice(i,1)
-    }
+    if(!t.active||Math.hypot(t.d-s.d,t.l-s.l)>430){t.active=false;list.splice(i,1)}
   }
-  for(let j=firstJunction;j<lastJunction;j+=blockLength){
-    if(abs(s.l)>310||abs(j+80-s.d)>391||list.some(t=>t.loop===j))continue
-    const rng=random(93019+j)
-    const count=5+Math.floor(rng()*3)
+  // The short piazza circuit provides cross traffic at the start.
+  if(Math.hypot(s.d-120,s.l)<250&&!list.some(t=>t.loop===40)){
+    const rng=random(93059),count=5+Math.floor(rng()*3)
     for(let i=0;i<count;i++){
-      const t=create(rng,j+i,1)
-      t.loop=j;t.q=perimeter*(i+.15+rng()*.55)/count
-      locate(t)
-      t.desired=8+rng()*3;t.speed=0
+      const t=create(rng,40+i,1)
+      t.loop=40;t.q=perimeter*(i+.15+rng()*.55)/count
+      locate(t);t.desired=8+rng()*3;t.speed=0
       if(Math.hypot(t.d-s.d,t.l-s.l)>10)list.push(t)
     }
   }
-  for(const lane of lanes){
-    if(abs(lane-s.l)>225)continue
-    const sign=allLanes.includes(lane-2)?1:-1
-    const {from,to}=islandAt(lane)
-    let low=Infinity,high=-Infinity
-    for(const t of list)if(t.lane===lane){
-      low=min(low,t.d);high=max(high,t.d)
-    }
-    const rng=s.trafficRandom
-    function spawn(d){
-      const j=firstJunction+Math.round((d-firstJunction)/blockLength)*blockLength
-      if(abs(d-j)<14)d=j-sign*14
-      if(abs(d-s.d)<17||d<from+3||d>to-3)return
-      const t=create(rng,d,sign)
-      t.lane=t.l=lane;t.desired=10+rng()*3.6;t.speed=0
-      list.push(t)
-    }
-    if(!Number.isFinite(low)){
-      low=high=s.d+(s.d>LENGTH-100?-1:1)*(60+rng()*35)
-      spawn(low)
-    }
-    // Refill both ends so fast players never outrun the stream.
-    while(low>s.d-315&&low>from+80){
-      low=max(from+5,low-82-rng()*45)
-      spawn(low)
-    }
-    while(high<s.d+315&&high<to-80){
-      high=min(to-5,high+82+rng()*45)
-      spawn(high)
+  const rng=s.trafficRandom
+  for(const e of roads){
+    if(list.length>=60)break
+    if(abs(e.a.d-s.d)>760||abs(e.a.l-s.l)>690)continue
+    const mid=along(e,e.length*.5)
+    if(Math.hypot(mid.d-s.d,mid.l-s.l)>320)continue
+    if(e.x===0&&e.kind==='street'&&e.a.d<=200&&abs(e.a.l)<=96&&abs(e.b.l)<=96)continue
+    for(const sign of [-1,1]){
+      if(list.some(t=>t.edge===e&&t.sign===sign))continue
+      const t=create(rng,e.a.d,sign)
+      t.edge=e;t.q=e.length*(.22+.55*rng());t.speed=0;t.desired=7+rng()*5
+      place(t)
+      if(Math.hypot(t.d-s.d,t.l-s.l)>35)list.push(t)
     }
   }
+}
+function approach(t,time){
+  const e=t.edge,node=t.sign>0?e.b:e.a,gap=e.length-t.q
+  const speed=sqrt(18+5*max(0,gap-9))
+  return node.signal?min(speed,limitAt(node.d,time,e.kind!=='main',gap-12,t.speed)):speed
 }
 function plan(s){
   for(const t of s.traffic){
     if(t.wrecked)continue
-    const j=nextStop(t.d,t.sign)
-    let speed=min(t.desired,t.loop!=null?loopLimit(t,s.time):j==null?Infinity:forkAt(j,avenueAt(t.lane))?6:
-      limitAt(j,s.time,false,(j-t.d)*t.sign-12,t.speed))
+    let speed=min(t.desired,t.loop!=null?loopLimit(t,s.time):approach(t,s.time))
     const c=cos(t.pathAngle??t.yaw)*t.sign,b=sin(t.pathAngle??t.yaw)*t.sign
     for(const other of s.traffic){
       if(other===t)continue
       let gap
       if(t.loop!=null&&t.loop===other.loop)gap=wrap(other.q-t.q,perimeter)
-      else if(t.lane!=null&&t.lane===other.lane)gap=(other.d-t.d)*t.sign
+      else if(t.edge&&t.edge===other.edge&&other.sign===t.sign)gap=other.q-t.q
       else continue
       if(gap>0&&gap<45)speed=min(speed,stopSpeed(gap-6.4),max(0,other.speed+(gap-6.4)*.63))
     }
@@ -163,15 +155,17 @@ export function updateCity(s,dt,create){
         t.q=(t.q+travel/scale)%perimeter
         locate(t)
       }else{
-        t.d+=travel*t.sign/axes(t.d,t.l).along
-        if(t.d<islandAt(t.l).from+4||t.d>islandAt(t.l).to-4){t.active=false;continue}
-        const j=junction(t.d),u=(t.d-j)/19
-        if(abs(u)<1&&circleAt(j,avenueAt(t.lane))){
-          t.l=t.lane+t.sign*5.5*(1-u*u)**2
-          t.yaw=directionAt(t.d,t.l,Math.atan(-t.sign*22*u*(1-u*u)/19))
-        }else{
-          t.l+=(t.lane-t.l)*min(1,dt*2);t.yaw*=max(0,1-dt*3)
+        const frame=axes(t.d,t.l),e=t.edge
+        const east=frame.a*e.u+frame.b*e.v
+        t.q+=travel/Math.hypot(east,e.u+frame.g*east)
+        if(t.q>=e.length){
+          const n=t.sign>0?e.b:e.a
+          const exits=n.links.filter(v=>v!==e)
+          if(!exits.length){t.active=false;continue}
+          t.edge=exits[Math.floor(s.trafficRandom()*exits.length)]
+          t.sign=t.edge.a===n?1:-1;t.q-=e.length
         }
+        place(t)
       }
       const da=heading(t.d,t.l)+t.yaw+(t.sign<0?PI:0)-old
       t.rot=dt?Math.atan2(sin(da),cos(da))/dt:0

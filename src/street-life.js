@@ -1,6 +1,6 @@
 import {directionAt} from './lagoon.js'
 import * as T from 'three'
-import {forkAt,channel,allLanes,islandAt,coast,blockLength,firstJunction,lastJunction,junction} from './city-route.js'
+import {nodes,roads,along} from './quarters.js'
 import {roadPoint,heading,clamp,random} from './route.js'
 import {light,phase} from './city-traffic.js'
 
@@ -105,31 +105,22 @@ export class StreetLife{
     for(const mesh of this.pools)mesh.count=0
     const time=s.time
     if(!s.racing&&!s.competing){
-      for(const lane of allLanes){
-        const {x,from,to}=islandAt(lane)
-        if(abs(lane-s.l)>152)continue
-        for(let j=junction(s.d)-blockLength;j<=s.d+170;j+=blockLength){
-          if(forkAt(j,lane)||j<from||j>=to||j<firstJunction||j>lastJunction||Math.hypot(j-s.d,lane-s.l)>170)continue
-          for(const dir of [-1,1]){
-            this.signal(j,lane,dir,false,time)
-            if((lane-x)*dir> -coast)this.signal(j,lane,dir,true,time)
-            if(Math.hypot(j-s.d,lane-s.l)>86)continue
-            const t=phase(j,time),walk=clamp((t-36.5)/8.4,0,1)
-            const cycle=Math.floor((time+4-(j-firstJunction)/blockLength*7)/48)
-            const side=dir*(cycle%2?-1:1)
-            this.person(j+dir*8.4,lane+side*(walk-.5)*11.9,side*PI/2,j+dir+lane,time,walk>0&&walk<1)
-          }
+      for(const n of nodes){
+        if(!n.signal||Math.hypot(n.d-s.d,n.l-s.l)>165)continue
+        for(const dir of [-1,1]){
+          this.signal(n.d,n.l,dir,false,time)
+          this.signal(n.d,n.l,dir,true,time)
+          const walk=clamp((phase(n.d,time)-36.5)/8.4,0,1)
+          this.person(n.d+dir*8.4,n.l+dir*(walk-.5)*11.9,dir*PI/2,n.id+dir,time,walk>0&&walk<1)
         }
-        if(abs(lane-s.l)>85)continue
-        for(let n=Math.floor(s.d/40)-3;n<=Math.floor(s.d/40)+3;n++){
-          for(const side of [-1,1]){
-            const seed=n*119+side*157+lane,rand=random(seed)
-            const t=time*(.115+.042*rand())+rand()*6.28
-            const d=n*40+20+9.5*sin(t)
-            if(forkAt(junction(d),lane)&&abs(d-junction(d))<14)continue
-            if(channel(d,x)||d<from||d>=to||abs(d-s.d)>85)continue
-            this.person(d,lane+side*(6.22+rand()*.63),cos(t)>0?0:PI,seed,time,abs(cos(t))>.16)
-          }
+      }
+      for(const e of roads){
+        if(e.kind==='bridge'||abs(e.a.d-s.d)>550||abs(e.a.l-s.l)>500)continue
+        for(let t=23;t<e.length-12;t+=48){
+          const cycle=time*.09+t+e.id
+          const p=along(e,t+9*sin(cycle),(e.w+1.8)*(t%5<2?1:-1))
+          if(Math.hypot(p.d-s.d,p.l-s.l)<106)
+            this.person(p.d,p.l,e.angle+(cos(cycle)>0?0:PI),e.id+t,time,abs(cos(cycle))>.16)
         }
       }
     }

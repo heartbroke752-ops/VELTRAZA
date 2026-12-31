@@ -1,4 +1,5 @@
-import {milan,streetDistance} from './city-route.js'
+import {nearestStreet} from './quarters.js'
+import {milan} from './city-route.js'
 import {nearestJoint} from './bays.js'
 import {newCasing,stepCasing} from './casing.js'
 import {shoulderContact} from './road-detail.js'
@@ -126,7 +127,7 @@ export function sampleRide(s,cfg,dt,speed,cy,sy,weightF,g){
     const previous=abs(w.d-d)<1.5?w.d:d
     w.d=d
     w.l=l
-    const lane=milan?streetDistance(d,l):abs(l)
+    const lane=milan?nearestStreet(d,l).distance:abs(l)
     w.shoulder=smooth(3.71,4.36,lane)
     edge=max(edge,w.shoulder)
     // Continuous white edge and the short centre dashes. A 150 mm tread

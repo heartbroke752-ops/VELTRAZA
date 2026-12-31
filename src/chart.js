@@ -1,4 +1,5 @@
-import {diagonals,diagonalAt,cutStreet,islands,bridge,spacing,sightIslands,channel,waterways,bankAt,sightOffsets,milan,sights,avenues,coast,junction} from './city-route.js'
+import {milan,sightIslands,sightOffsets,sights} from './city-route.js'
+import {roads,along} from './quarters.js'
 import {roadPoint as world,CHUNK,roadPoint,groundPoint,creekWidth,creeks,bridges,tunnels,ranges} from './route.js'
 import {cuts} from './scatter.js'
 
@@ -93,79 +94,21 @@ export class Chart{
     if(milan){
       c.save()
       c.rotate(-a);c.scale(scale,scale);c.translate(-pos.x,-pos.z)
-      for(const {x,from,to} of islands){
-      const roadPoint=(d,l=0)=>world(d,l+x)
-      for(let k=lo;k<=hi;k++){
-        const start=k*CHUNK
-        if(start<from||start>=to)continue
-        c.strokeStyle='#479ab9';c.lineWidth=22
-        for(const l of waterways){
-          c.beginPath()
-          for(let d=start;d<=start+80;d+=10){
-            const p=roadPoint(d,bankAt(d,l,x));c.lineTo(p.x,p.z)
-          }
-          c.stroke()
-        }
-        if(channel(start,x)){
-          c.lineWidth=80;c.beginPath()
-          for(let l=-625;l<=625;l+=25){
-            const p=roadPoint(start+40,l);c.lineTo(p.x,p.z)
-          }
-          c.stroke();continue
-        }
-        if(!x&&start>=4800){
-          c.strokeStyle='#58b5d4';c.lineWidth=14;c.beginPath()
-          for(let i=0;i<=80;i+=8){
-            const p=roadPoint(start+i,-15);c.lineTo(p.x,p.z)
-          }
-          c.stroke()
-        }
-        c.strokeStyle='#e8d7bd52';c.lineWidth=15
-        for(const sign of [-1,1])for(let i=0;i<80;i+=20){
-          const d=start+i
-          if(Math.abs(d+10-junction(d+10))<15||sights.some(([at])=>d>at-28&&d<at+205))continue
-          const x=sign<0&&d>=4800?-31:sign*21
-          const p=roadPoint(d,x),q=roadPoint(d+17,x)
-          c.beginPath();c.moveTo(p.x,p.z);c.lineTo(q.x,q.z);c.stroke()
-        }
-      }
-      c.lineCap='butt'
-      c.strokeStyle='#e5ecf6d9';c.lineWidth=3.6/scale
       c.beginPath()
-      for(const side of avenues)if(side||x){
-        for(let at=Math.max(from,lo*CHUNK);at<=Math.min(to,hi*CHUNK);at+=10){
-          const point=roadPoint(at,side)
-          if(at===Math.max(from,lo*CHUNK))c.moveTo(point.x,point.z)
-          else c.lineTo(point.x,point.z)
+      for(const e of roads){
+        if(Math.abs(e.a.d-d)>1000||Math.abs(world(e.a.d,e.a.l).x-pos.x)>1800)continue
+        const count=Math.ceil(e.length/9)
+        for(let i=0;i<=count;i++){
+          const q=along(e,i*e.length/count),p=world(q.d,q.l)
+          if(i)c.lineTo(p.x,p.z)
+          else c.moveTo(p.x,p.z)
         }
       }
-      c.stroke()
-      c.lineWidth=2.65/scale
-      c.beginPath()
-      for(let k=lo;k<=hi;k++){
-        const at=k*CHUNK+40
-        if(at<from||at>=to||junction(at)!==at)continue
-        const end=bridge(at,x)?spacing-coast:coast
-        for(let l=-coast;l<=end;l+=10){
-          const p=roadPoint(at,l)
-          if(l===-coast||cutStreet(at,x+avenues.filter(v=>v<l).at(-1)))c.moveTo(p.x,p.z)
-          else c.lineTo(p.x,p.z)
-        }
-      }
-      for(const e of diagonals){
-        if(e.x!==x||Math.abs(e.j-d)>800)continue
-        for(let t=e.j;t<=e.j+160;t+=8){
-          const p=roadPoint(t,diagonalAt(t,e))
-          if(t===e.j)c.moveTo(p.x,p.z)
-          else c.lineTo(p.x,p.z)
-        }
-      }
-      c.stroke()
+      c.strokeStyle='#e5ecf6d9';c.lineWidth=3.2/scale;c.stroke()
       c.fillStyle='#ffd085'
-      for(const [id,[at]] of sights.entries())if(x===sightIslands[id]&&Math.abs(at-d)<840){
-        const p=roadPoint(at+105,sightOffsets[id])
+      for(const [id,[at]] of sights.entries())if(Math.abs(at-d)<840){
+        const p=world(at+105,sightIslands[id]+sightOffsets[id])
         c.beginPath();c.arc(p.x,p.z,6/scale,0,Math.PI*2);c.fill()
-      }
       }
       c.restore();return
     }

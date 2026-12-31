@@ -1,4 +1,6 @@
-import {exploring,avenueAt} from './city-route.js'
+import {exploring} from './city-route.js'
+import {nearestStreet} from './quarters.js'
+import {directionAt} from './lagoon.js'
 import {cityContact,turnAtShore} from './city-contact.js'
 import {climate} from './climate.js'
 import {stepCoat} from './patina.js'
@@ -103,8 +105,9 @@ export class Drive {
     // the forward lane and clear both wrecks and following traffic.
     // A driver heading back stays facing that way, in that side's lane.
     const back=exploring(this)&&(this.d<10||this.d>LENGTH-10)?this.d>LENGTH-10:!this.racing&&!this.competing&&Math.cos(this.yaw)<0
-    const l=(exploring(this)?avenueAt(this.l):0)+(this.pair?.host?-1.786:1.786)*(back?-1:1)
-    let d=this.d
+    const snap=exploring(this)?nearestStreet(this.d,this.l):null
+    const l=(snap?.l??0)+(this.pair?.host?-1.786:1.786)*(back?-1:1)
+    let d=snap?.d??this.d
     for(let i=0;i<21;i++){
       const occupied=this.nearby.some(t=>{
         if(!t.active||abs(t.l-l)>2.57)return false
@@ -120,7 +123,7 @@ export class Drive {
     this.l=l
     if(this.weather!=null)climate(this,this.weather,d)
     resetChassis(this)
-    if(back)this.yaw=this.camYaw=Math.PI
+    if(snap||back)this.yaw=this.camYaw=(back?Math.PI:0)+(snap?directionAt(d,l,snap.e.angle):0)
     this.vel=speed
     this.rpm=clamp(this.setRatio(true),955,this.maxRPM)
     this.prevHeading=heading(d,this.l)

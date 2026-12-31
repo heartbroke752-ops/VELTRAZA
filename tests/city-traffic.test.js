@@ -24,7 +24,7 @@ test('cross traffic stops before the zebra crossing and resumes on green',()=>{
   advance(6)
   assert.ok(car.l<0&&car.speed>5)
 })
-test('Milan streams all avenues and both cross street directions within a bounded fleet',()=>{
+test('Milan streams two-way traffic on neighbourhood streets within a bounded fleet',()=>{
   const s=new Drive()
   s.reset(5000)
   const lanes=new Set(),cross=new Set()
@@ -34,11 +34,10 @@ test('Milan streams all avenues and both cross street directions within a bounde
     assert.ok(s.traffic.length<100)
     for(const t of s.traffic){
       assert.ok(Number.isFinite(t.d+t.l+t.speed))
-      if(t.loop==null)lanes.add(t.lane)
-      else if(Math.abs(t.l)<80)cross.add(t.sign)
+      if(t.edge){lanes.add(t.edge.id);cross.add(t.sign);assert.ok(t.q<=t.edge.length)}
     }
   }
-  assert.deepEqual(lanes,new Set([-98,-2,2,98]))
+  assert.ok(lanes.size>8)
   assert.equal(cross.size,2)
   s.trafficEnabled=false;s.tick()
   assert.equal(s.traffic.length,0)

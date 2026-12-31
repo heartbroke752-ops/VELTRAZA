@@ -1,4 +1,6 @@
-import {mapSuffix,milan,avenueAt} from './city-route.js'
+import {directionAt} from './lagoon.js'
+import {nearestStreet} from './quarters.js'
+import {mapSuffix,milan} from './city-route.js'
 import {PrivateLink,arrival,normalizeCode,roomText,validTicket} from './private-link.js'
 import {RoadPair,readFrame} from './road-pair.js'
 import {scanCode} from './invite-qr.js'
@@ -235,8 +237,10 @@ export class Duo{
     const peer=s.pair,life=peer.life
     a.restart(station,'pair')
     s.pair=peer
-    const lane=milan?avenueAt(t.l):0
-    s.l=lane+(t.l>=lane?-1.73:1.73)
+    if(milan){
+      const p=nearestStreet(station,t.l)
+      s.d=p.d;s.l=p.l;s.yaw=s.camYaw=directionAt(p.d,p.l,p.e.angle)
+    }else s.l=t.l>=0?-1.73:1.73
     if(peer.life===life)peer.resetCar()
     this.locked=false
     a.hud.toast('Back together',1.8)

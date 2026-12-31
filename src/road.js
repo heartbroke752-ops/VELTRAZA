@@ -1,4 +1,4 @@
-import {diagonals,diagonalAt,cutStreet,avenues,junction,bridge,spacing,coast} from './city-route.js'
+import {quarter,along} from './quarters.js'
 import * as T from 'three'
 import {creekMesh,joinCreek} from './creek.js'
 import {railKind} from './rails.js'
@@ -217,33 +217,14 @@ export function roadData(start,city=false,origin=0){
   b.contour=[]
   if(city){
     if(start<0||start>=LENGTH)return []
-    // Nine flat avenues. Cross streets stop at their edges, sharing the
-    // existing asphalt, headlamp and puddle shader without overlapping it.
-    const cuts=[-4.585,-3.96,-2.36,0,2.36,3.96,4.585]
-    for(const offset of avenues){
-      strip(road,cuts,start,end,2,(d,l)=>roadPoint(d,l+offset+origin))
-    }
-    // A single narrow lane with stone shoulders, streamed in 80 m slices.
-    for(const e of diagonals){
-      if(e.x!==origin||start>=e.j+160||end<=e.j)continue
-      strip(road,cuts,Math.max(start,e.j),Math.min(end,e.j+160),2,
-        (d,l)=>roadPoint(d,diagonalAt(d,e)+l*.96,.11))
-    }
-    const j=junction(start+40)
-    if(j>=start&&j<end){
-      const lanes=bridge(j,origin)?[...avenues,spacing-coast]:avenues
-      for(let n=1;n<lanes.length;n++){
-        const offset=lanes[n-1]+origin,avenue=lanes[n]-lanes[n-1]
-        if(cutStreet(j,offset))continue
-        const count=avenue>200?128:32
-        for(let i=0;i<=count;i++){
-          const l=offset+4.585+(avenue-9.17)*i/count
-          for(let k=-3;k<=3;k++){
-            const idx=road.vertex(roadPoint(j+k*2,l),-k*1.5,30000+l)
-            if(i&&k>-3)road.quad(idx-8,idx-1,idx,idx-7)
-          }
-        }
-      }
+    for(const {e,lo,hi} of quarter(start,origin).streets){
+      const n=Math.ceil((hi-lo)/(e.kind==='bridge'?1.5:3))
+      const extension=e.kind==='street'?2:0
+      const a=lo===0?lo-extension:lo,b=hi===e.length?hi+extension:hi
+      strip(road,[-4.585,-3.96,-2.36,0,2.36,3.96,4.585],0,n,1,(i,l)=>{
+        const p=along(e,a+(b-a)*i/n,l*e.w/4.585)
+        return roadPoint(p.d,p.l,e.kind==='main'?0:.004+(e.id%7)*.001)
+      })
     }
     for(let i=0;i<road.pos.length;i+=3)road.tone.push(0,0,0)
     return [{name:'road',packet:road.packet()}]

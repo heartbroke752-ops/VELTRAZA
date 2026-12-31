@@ -1,4 +1,5 @@
-import {exploring,avenueAt,islandAt} from './city-route.js'
+import {nearestStreet} from './quarters.js'
+import {exploring,islandAt} from './city-route.js'
 import {icon} from './icons.js'
 import {tyreMessage} from './casing.js'
 import {touchLayout,setTouch} from './touch.js'
@@ -143,9 +144,9 @@ export class HUD{
       this.nextMap=now+48
       text($('remain'),lengthLabel(exploring(s)?Math.hypot(dest-s.d,s.l-(flag!=null?s.destinationLane||0:islandAt(s.l).x)):Math.abs(dest-s.d),this.imperial))
       if(exploring(s)){
-        const avenue=avenueAt(s.l)
         const region=islandAt(s.l)
-        const street=Math.abs(s.l-region.x)>581?'Beach':Math.abs(s.l-avenue)>5?'Cross street':Math.abs(avenue-region.x)===570?'Seafront':avenue>0?'East avenue':avenue<0?'West avenue':''
+        const {e,distance}=nearestStreet(s.d,s.l)
+        const street=e.kind==='bridge'?'Bridge':Math.abs(s.l-region.x)>590?'Beach':distance>10?'Piazza':e.kind==='main'?'Boulevard':e.w<4?'Vicolo':'Via'
         text($('place'),(region.x?region.name:sections[section].name)+(street?' · '+street:''))
       }
       const facing=Math.cos(s.yaw)<0?-1:1

@@ -1,3 +1,5 @@
+import {nearestStreet} from './quarters.js'
+import {directionAt} from './lagoon.js'
 import {atlasMarkup,bindAtlas,project} from './atlas.js'
 import {milan,islandAt,sightIslands} from './city-route.js'
 import {groups,preferenceRows,touchLabels,adjustVolume,lockReason} from './settings.js'
@@ -318,7 +320,7 @@ export class Menu {
   }
   mapStatus(){
     const s=this.app.state,flag=this.markAt()
-    if(flag==null)return milan?'Turn at the zebra crossings to explore both avenues. Tap the main road to set a flag.':'Tap the road, or use left and right, to choose a destination'
+    if(flag==null)return milan?'Tap a street to set a destination.':'Tap the road, or use left and right, to choose a destination'
     const away=flag-s.d
     if(milan)return islandAt(this.markLane).name+' · '+(Math.hypot(away,this.markLane-s.l)/1000).toFixed(1)+' km'
     const scale=this.app.prefs.imperial?.621371:1
@@ -507,7 +509,7 @@ export class Menu {
       if(name==='mapClear'){s.destination=this.mark=null;this.build();return}
       if(name==='mapJump'){
         s.destination=null;app.restart(flag,'drive')
-        if(milan){s.l=this.markLane+1.38;s.cityStream=false;s.updateTraffic(0)}
+        if(milan){const p=nearestStreet(flag,this.markLane);s.d=p.d;s.l=p.l;s.yaw=s.camYaw=directionAt(p.d,p.l,p.e.angle);s.cityStream=false;s.updateTraffic(0)}
         return
       }
       if(milan)s.destinationLane=this.markLane

@@ -1,0 +1,200 @@
+// Streets are a planar graph. District boundaries and the race boulevard
+// are constraints, not templates for local street or house placement.
+import {islands,sights,sightIslands,sightOffsets,bridge,spacing,milan} from './city-route.js'
+const {hypot,abs,min,max,atan2}=Math
+let seed=16714
+const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+export const roads=[],nodes=[],lots=[]
+const buckets=new Map(),parcels=new Map()
+const key=(d,l)=>Math.floor(d/80)*100+Math.floor(l/80)
+function put(map,k,p){
+  if(!map.has(k))map.set(k,[])
+  map.get(k).push(p)
+}
+function node(d,l){
+  const n={d,l,links:[],id:nodes.length}
+  nodes.push(n)
+  return n
+}
+function join(a,b,x,w,kind='street'){
+  const length=hypot(b.d-a.d,b.l-a.l)
+  const u=(b.d-a.d)/length,v=(b.l-a.l)/length
+  const e={a,b,x,w,kind,length,u,v,angle:atan2(v,u),id:roads.length}
+  roads.push(e);a.links.push(e);b.links.push(e)
+  for(let i=Math.floor(min(a.d,b.d)/80);i<=Math.floor(max(a.d,b.d)/80);i++)
+    for(let j=Math.floor(min(a.l,b.l)/80);j<=Math.floor(max(a.l,b.l)/80);j++)put(buckets,i*100+j,e)
+  return e
+}
+export function along(e,t,offset=0){
+  return {d:e.a.d+t*e.u-offset*e.v,l:e.a.l+t*e.v+offset*e.u}
+}
+export function nearestStreet(d,l){
+  let best=Infinity,answer
+  const k=key(d,l)
+  function check(e){
+    const t=max(0,min(e.length,(d-e.a.d)*e.u+(l-e.a.l)*e.v))
+    const p=along(e,t),q=(d-p.d)**2+(l-p.l)**2
+    if(q<best){best=q;answer={...p,e,t,distance:Math.sqrt(q)}}
+  }
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+    const list=buckets.get(k+i*100+j)
+    if(list)for(const e of list)check(e)
+  }
+  if(best>6400)for(const e of roads)check(e)
+  return answer
+}
+export function nearbyLots(d,l,fn){
+  const k=key(d,l)
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+    const list=parcels.get(k+100*i+j)
+    if(list)for(const p of list)fn(p)
+  }
+}
+const blocks=new Map()
+export function quarter(start,x){
+  const k=start*10000+x
+  if(!blocks.has(k))blocks.set(k,{streets:[],homes:[],junctions:[]})
+  return blocks.get(k)
+}
+const dist=(a,b)=>hypot(a.d-b.d,a.l-b.l)
+const orient=(a,b,c)=>(b.d-a.d)*(c.l-a.l)-(b.l-a.l)*(c.d-a.d)
+function reserve(d,l,x,r){
+  return sights.some(([at],i)=>sightIslands[i]===x&&abs(d-at-105)<r+49&&abs(l-x-sightOffsets[i])<r+49)
+}
+const docks=new Map()
+function layout({from,to,x}){
+  const spine=[node(from,x)]
+  let last=from
+  for(let d=from+40;d<to;d+=160){
+    if(d-from===40||(!x&&d===200)||d-last>=460||d-last>=300&&random()<.56){
+      const n=node(d,x)
+      n.signal=true;spine.push(n);last=d
+    }
+  }
+  spine.push(node(to,x))
+  for(let i=1;i<spine.length;i++)join(spine[i-1],spine[i],x,4.585,'main')
+  for(const side of [-1,1]){
+    const points=spine.slice(1,-1),local=[]
+    const add=(d,r)=>{
+      const p=node(d,x+side*r);points.push(p);return p
+    }
+    const connect=(a,b,w)=>local.push(join(a,b,x,w))
+    for(const p of spine.slice(1,-1)){
+      const q=add(p.d,!x&&p.d<=200?96:100+random()*44)
+      connect(p,q,4.6)
+      if(!x&&p.d===200)connect(points[points.length-2],q,4.58)
+    }
+    for(let d=from+40;d<to;d+=160){
+      const left=side===1?x:x-spacing
+      if(bridge(d,left)){
+        const p=add(d,570)
+        docks.set(d*10000+x+570*side,p)
+        if(side===-1)join(docks.get(d*10000+x-830),p,left,5.5,'bridge')
+      }
+    }
+    // Unequal parcels grow from scattered centres. A minimum spanning
+    // tree connects the neighbourhood, then short chords close the loops.
+    for(let i=0;i<(to-from)*.38;i++){
+      const d=from+26+random()*(to-from-52),l=110+random()*478
+      const gap=94+random()*56
+      if(points.every(p=>dist(p,{d,l:x+side*l})>gap))add(d,l)
+    }
+    const parent=new Map(points.map(p=>[p,p]))
+    function root(p){
+      while(parent.get(p)!==p)p=parent.get(p)
+      return p
+    }
+    const link=(a,b)=>parent.set(root(a),root(b))
+    for(const p of points)if(p.l===x)link(points[0],p)
+    for(const e of local)link(e.a,e.b)
+    const options=[]
+    for(const a of points)for(const b of points){
+      if(a.id>=b.id||a.l===x||b.l===x)continue
+      const length=dist(a,b)
+      if(length<380)options.push({a,b,length})
+    }
+    options.sort((a,b)=>a.length-b.length)
+    for(const {a,b,length} of options){
+      const required=root(a)!==root(b)
+      if(!required&&(length>207||a.links.length>=4||b.links.length>=4||random()<.32))continue
+      if(local.some(e=>e.a===a&&e.b===b||e.a===b&&e.b===a||
+        orient(a,b,e.a)*orient(a,b,e.b)<0&&orient(e.a,e.b,a)*orient(e.a,e.b,b)<0))continue
+      const sharp=(a,b)=>a.links.some(e=>{
+        const p=e.a===a?e.b:e.a
+        return ((p.d-a.d)*(b.d-a.d)+(p.l-a.l)*(b.l-a.l))>.69*length*e.length
+      })
+      if(!required&&(sharp(a,b)||sharp(b,a)))continue
+      connect(a,b,required?4.2:3.05+random()*.85);link(a,b)
+    }
+    for(const p of points){
+      if(p.l===x||p.links.some(e=>e.kind!=='street'))continue
+      if(p.links.length>=3&&random()<.13&&abs(p.l-x)!==570&&abs(p.l-x)>146)p.circle=true
+    }
+  }
+}
+function build(){
+  for(const region of islands)layout(region)
+  for(const n of nodes){
+    const x=Math.round(n.l/spacing)*spacing
+    quarter(Math.floor(n.d/80)*80,x).junctions.push(n)
+  }
+  for(const e of roads){
+    const {x,a,b}=e,region=islands[x/spacing+2]
+    for(let d=Math.floor(min(a.d,b.d)/80)*80;d<region.to&&d<=max(a.d,b.d);d+=80){
+      const t=e.u?(d-a.d)/e.u:0,s=e.u?(d+80-a.d)/e.u:e.length
+      const lo=max(0,min(t,s)),hi=min(e.length,max(t,s))
+      if(hi>lo)quarter(d,x).streets.push({e,lo,hi})
+    }
+    if(e.kind==='bridge')continue
+    for(const side of [-1,1])for(let t=20+random()*10;t<e.length-16;t+=17+random()*9){
+      const depth=10+random()*6,width=11+random()*6
+      const {d,l}=along(e,t,side*(e.w+6+depth*.5+random()*3))
+      if(d<region.from+14||d>region.to-14||abs(l-x)>600||reserve(d,l,x,12))continue
+      if(nearestStreet(d,l).distance<15)continue
+      let occupied=false
+      nearbyLots(d,l,p=>{if(hypot(p.d-d,p.l-l)<21)occupied=true})
+      if(occupied)continue
+      const p={d,l,width,depth,angle:e.angle,n:Math.floor(random()*180),side,style:random(),x}
+      lots.push(p);put(parcels,key(d,l),p)
+      quarter(Math.floor(d/80)*80,x).homes.push(p)
+    }
+  }
+  // Back courts follow the same frontage as their street. Leave the
+  // waterfront, monument squares and occasional gardens open.
+  for(const front of lots.slice()){
+    if(front.style<.15)continue
+    const {x,side,angle}=front,region=islands[x/spacing+2]
+    const shift=side*(26+random()*5)
+    const d=front.d-Math.sin(angle)*shift,l=front.l+Math.cos(angle)*shift
+    if(abs(l-x)>578||d<region.from+20||d>region.to-20||reserve(d,l,x,18))continue
+    if(nearestStreet(d,l).distance<23)continue
+    let occupied=false
+    nearbyLots(d,l,p=>{if(hypot(d-p.d,l-p.l)<26)occupied=true})
+    if(occupied)continue
+    const p={...front,d,l,depth:21,width:22,n:Math.floor(random()*180),court:true,style:.6}
+    lots.push(p);put(parcels,key(d,l),p)
+    quarter(Math.floor(d/80)*80,x).homes.push(p)
+  }
+}
+if(milan)build()
+
+export function itinerary(start,end){
+  const a=nearestStreet(start.d,start.l),b=nearestStreet(end.d,end.l)
+  if(a.e===b.e)return [a,b]
+  const costs=new Map(),prev=new Map(),open=new Set()
+  for(const p of [a.e.a,a.e.b]){costs.set(p,dist(a,p));open.add(p)}
+  while(open.size){
+    let p
+    for(const v of open)if(!p||costs.get(v)<costs.get(p))p=v
+    open.delete(p)
+    for(const e of p.links){
+      const q=p===e.a?e.b:e.a,c=costs.get(p)+e.length
+      if(c>=(costs.get(q)??Infinity))continue
+      costs.set(q,c);prev.set(q,p);open.add(q)
+    }
+  }
+  const score=p=>costs.get(p)+dist(p,b)
+  const path=[b]
+  for(let p=score(b.e.a)<score(b.e.b)?b.e.a:b.e.b;p;p=prev.get(p))path.push(p)
+  return [...path,a].reverse()
+}
