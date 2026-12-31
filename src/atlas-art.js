@@ -66,23 +66,23 @@ function build(){
   }
   return {land,outlines,parks,dark,light,roofs,hill,street,main,spans}
 }
-export function paintCity(ctx){
+export function paintCity(ctx,terrain){
   art??=build()
   ctx.lineJoin=ctx.lineCap='round'
   const stroke=(path,color,width)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke(path)}
   const fill=(path,color)=>{ctx.fillStyle=color;ctx.fill(path)}
   // Shallows, surf, sand, then the land itself.
-  stroke(art.land,'#0b3157',210);stroke(art.land,'#11557a',110);stroke(art.land,'#2c8a93',62);stroke(art.land,'#e2d2a0',34)
+  stroke(art.land,'#0b3157',210);stroke(art.land,'#11557a',110);stroke(art.land,'#28a4a9',62);stroke(art.land,'#e2d2a0',34)
   ctx.save();ctx.rotate(angle);ctx.fillStyle='#8f969b'
   for(const [x,z,w,h] of piers)ctx.fillRect(x-w/2,z-h/2,w,h)
   ctx.restore()
-  for(const path of art.outlines)fill(path,'#31522f')
-  fill(art.parks,'#3b6436');fill(art.dark,'#22401f');fill(art.light,'#47703a')
+  for(const path of art.outlines)fill(path,terrain)
+  fill(art.parks,'#3b6436');fill(art.dark,'#22401f88');fill(art.light,'#47703a88')
   art.roofs.forEach((path,i)=>fill(path,['#b9b7ae','#8d9093','#c49a80'][i]))
   for(const {p,r,color} of art.hill){
     ctx.fillStyle=color;ctx.beginPath();ctx.arc(p[0],p[1],r,0,Math.PI*2);ctx.fill()
   }
-  stroke(art.street,'#d8d3c2',8)
+  stroke(art.street,'#d8d3c2',14)
   stroke(art.spans,'#0a2038',44);stroke(art.spans,'#efe9d8',23)
   stroke(art.main,'#1d2b24',36);stroke(art.main,'#fbf4df',23)
 }

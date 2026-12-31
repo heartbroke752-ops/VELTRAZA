@@ -155,7 +155,7 @@ export class Menu {
       const challenge=s.competing?row('standings','Standings','chequers',s.race.place+' / '+s.race.total)+row('endRace','Leave race','road'):
         (s.racing?'':row('race','Road race','chequers'))+row('trial',s.racing?'Leave time trial':'Time trial','timer')
       body='<nav>'+row('resume','Resume','resume')+(event&&s.started?'':row('garage','Change car','car'))+
-        (!event&&this.app.duo.online?row('lobby','Private drive','duo'):'')+(!event?row('switchMap',milan?'Mountain drive':'Milan city drive','pin',icon('arrow',15)):'')+bookmark+row('route','Route map','pin')+challenge+times+
+        (!event&&this.app.duo.online?row('lobby','Private drive','duo'):'')+bookmark+row('route','Route map','pin')+challenge+times+
         row('photo','Photo mode','photo')+row('settings','Settings','tune')+row('controls','Controls','controls')+row('restart','Restart','restart')+'</nav>'
       if(s.pair){
         const t=s.pair.peer
@@ -407,13 +407,6 @@ export class Menu {
       if(groups[index]){
         this.group=index;this.index=0;this.build();app.audio.cue('tap')
       }
-      return
-    }
-    if(name==='switchMap'&&!s.pair&&!event){
-      const url=new URL(location.href)
-      url.searchParams.set('map',milan?'silverlake':'milan')
-      url.hash=''
-      location.assign(url)
       return
     }
     if(name.startsWith('duo-')){

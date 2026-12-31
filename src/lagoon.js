@@ -12,8 +12,6 @@ const banks=[
    [490,990,1900,1830,850,560,1340,2470,3170]],
   [[490,990,1900,1830,850,560,1340,2470,3170],
    [1690,2610,3520,3520,2470,1970,2610,3600,4230]],
-  [[2960,3740,4440,4300,3310,2890,3600,4440,5080],
-   [4020,4790,5500,5360,4370,3950,4650,5500,6130]]
 ]
 function sample(a,d){
   const t=min(8,max(0,d/720)),i=min(7,floor(t)),u=t-i
@@ -28,8 +26,8 @@ function edge(i,side,d){
   return sample(a,d)+24*sin(.006*d+phase)+9*sin(.012*d+phase*3)
 }
 function district(d,l){
-  const i=max(0,min(4,Math.round(l/1400)+2)),u=l-(i-2)*1400
-  if(u>625&&i<4)return edge(i,1,d)+(edge(i+1,0,d)-edge(i,1,d))*(u-625)/150
+  const i=max(0,min(3,Math.round(l/1400)+2)),u=l-(i-2)*1400
+  if(u>625&&i<3)return edge(i,1,d)+(edge(i+1,0,d)-edge(i,1,d))*(u-625)/150
   if(u< -625&&i>0)return edge(i,0,d)+(edge(i,0,d)-edge(i-1,1,d))*(u+625)/150
   const a=edge(i,0,d),b=edge(i,1,d),t=(u+625)/1250
   const weave=34*sin(d*.004+i*2+u*.003)+12*sin(d*.009-u*.006+i)
@@ -50,7 +48,7 @@ function across(d,l){
   // zero before each waterfront, preserving the original bridge abutments.
   if(d>3760&&d<5440&&Math.abs(l+2800)<550){
     const u=(l+2800)/550,f=min(1,(d-3760)/180,(5440-d)/180)
-    return x+(1-u*u)**2*f*f*(3-2*f)*(21*sin(.016*(d-36))+8*sin(.029*(d-36)))
+    return x+(1-u*u)**2*f*f*(3-2*f)*(25*sin(.013*(d-36))+4*sin(.021*(d-36)))
   }
   if(d>=460||Math.abs(l)>=440)return x
   // The starting piazza is level and square before the first sweeping turn.
@@ -63,7 +61,7 @@ function tide(x){
   const t=min(1,max(0,(-x-2230)/2100)),e=min(1,max(0,(x-2590)/1450))
   const f=max(0,min(1,(Math.abs(x)-115)/330))
   return 1710*t*t*(3-2*t)-820*e*e*(3-2*e)+f*f*(3-2*f)*
-    (272*sin(.0024*x)-74*sin(.0059*x)+24*sin(.011*x))
+    (252*sin(.0024*x)-45*sin(.0059*x)+8*sin(.011*x))
 }
 const slope=x=>(tide(x+.1)-tide(x-.1))*5
 const origin=across(0,0)
@@ -73,7 +71,7 @@ export function cityPoint(d,l,h,target){
 }
 export function surveyAt(x,z){
   const d=-z-tide(x)
-  let lo=-3500,hi=3500
+  let lo=-3500,hi=2100
   for(let i=0;i<23;i++){
     const l=(lo+hi)*.5
     if(across(d,l)<x+origin)lo=l

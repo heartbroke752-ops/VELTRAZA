@@ -15,7 +15,14 @@ export function cityMaterial(uniforms){
     varying vec3 P,N,C;
     varying vec2 detail;
     void main(){
-      P=position;N=normal;C=tone;detail=uv;
+      #ifdef USE_INSTANCING
+        P=(instanceMatrix*vec4(position,1.)).xyz;
+        N=normalize(mat3(instanceMatrix)*normal);
+        C=normal.y>.5?vec3(.42,.16,.08):vec3(.85,.71,.55);
+        detail=vec2(1.,0.);
+      #else
+        P=position;N=normal;C=tone;detail=uv;
+      #endif
       gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
     }`,
     fragmentShader:common+`
@@ -100,9 +107,6 @@ const chalk=[.81,.75,.63],marble=[.95,.87,.79],brick=[.51,.156,.077],iron=[.056,
   stone=[.49,.43,.36],shade=[.058,.048,.045],terracotta=[.47,.135,.059]
 const walls=[chalk,[.78,.43,.25],[.86,.68,.41],[.69,.43,.35],[.67,.65,.53],[.59,.66,.63]]
 const tau=Math.PI*2
-// Ochres, creams, faded reds and grey stone of central Milan.
-const palazzi=[[.84,.66,.4],[.9,.8,.6],[.74,.47,.33],[.8,.7,.55],[.62,.6,.55],[.86,.72,.5],[.7,.55,.42],[.77,.75,.68]]
-const awnings=[[.092,.215,.051],[.35,.07,.05],[.06,.1,.17],[.8,.7,.5]]
 export function cityBlock(start,material,forest,origin=0){
   // Assemble in street coordinates, then project the finished surfaces so
   // road seams, bridge decks, paths and canals follow exactly the same bends.
@@ -226,49 +230,13 @@ export function cityBlock(start,material,forest,origin=0){
     tree(0,.25,0,1.48)
   }
   for(const p of homes){
-    const {d,l,n,angle,width,depth,side}=p
-    const {box,tree,p:point}=frame(d,l-origin,angle)
+    const {d,l,n,angle,width}=p
+    const {tree}=frame(d,l-origin,angle)
     if(p.style<.09){tree(0,0,0,1.18+rng()*.6);continue}
-    if(p.style<.21){
-      plots.push({d,l,n,angle,front:side,width})
-      continue
-    }
-    const fade=outskirts(d,l)
-    const modern=fade<.25&&zone===3&&n%4===0
-    const h=(modern?8+n%9:Math.max(1,Math.round((2+n%5)*(1-.76*fade))))*3.45+.16
-    box(0,-.08,0,depth,h+.08,width,modern?glass:palazzi[n%palazzi.length],modern?2:1)
-    box(0,h,0,depth+.55,.36,width+.55,chalk)
-    if(p.court){
-      box(0,h+.36,0,depth,1.3,width,terracotta)
-      continue
-    }
-    if(modern){
-      box(0,h+.36,0,depth*.66,1.65,width*.65,iron)
-      continue
-    }
-    // A pitched roof shares its ridge instead of stacking three solid slabs.
-    for(const sign of [-1,1]){
-      const corner=z=>point(sign*depth/2,h+.35,z*width/2)
-      const ridge=z=>point(0,h+2.1,z*(width/2-2))
-      b.face(corner(-1),corner(1),ridge(1),ridge(-1),terracotta)
-      const tip=b.vertex(ridge(sign),0,0,terracotta)
-      b.vertex(corner(sign),0,0,terracotta)
-      b.vertex(point(-sign*depth/2,h+.35,sign*width/2),0,0,terracotta)
-      b.idx.push(tip,tip+1,tip+2)
-    }
-    if(n%3)box(1,h+1,2,1,2.34,1.25,brick)
-    const face=-side*depth*.5
-    box(face,0,0,.26,2.94,width*.71,iron,6)
-    if(Math.abs(l-origin)<60){
-      box(face,3.7,0,.46,.28,width,chalk)
-      box(face,3.9,width/2-.14,.16,h-3.9,.28,chalk)
-    }
-    if(n%2)box(face-side*.65,2.97,0,1.72,.2,width*.77,awnings[n%awnings.length])
-    if(n%5===1&&h>5)for(let f=1;f<2;f++){
-      box(face-side*.5,f*3.45,0,1.22,.2,5.1,chalk)
-      box(face-side,f*3.45+1,0,.12,.12,5.1,iron)
-      for(const z of [-2.4,0,2.4])box(face-side,f*3.45,z,.1,1,.1,iron)
-    }
+    const model=outskirts(d,l)>.35?([5,2,3])[n%3]:
+      zone===3&&n%3===0?4:p.court?n%2:[0,1,2,3,0,1,5][n%7]
+    const h=width*[1.24,1.08,.79,.87,1.97,.94][model]
+    plots.push({...p,model,h})
   }
   if(!origin){
     for(const side of [-1,1])for(let d=start+10;d<start+80;d+=40){

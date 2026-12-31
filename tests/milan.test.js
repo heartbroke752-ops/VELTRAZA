@@ -63,13 +63,13 @@ test('Private drive frames permit Milan side streets and bound invalid positions
   }
 })
 
-test('main game URL starts in Milan and the mountain link opens Silverlake',async()=>{
+test('main URL and retired map links both start in Milan',async()=>{
   const before=globalThis.location
   try{
     globalThis.location=new URL('https://veltraza-nine.vercel.app/')
     assert.equal((await import('../src/city-route.js?root')).milan,true)
     globalThis.location.search='?map=silverlake'
-    assert.equal((await import('../src/city-route.js?mountain')).milan,false)
+    assert.equal((await import('../src/city-route.js?mountain')).milan,true)
   }finally{globalThis.location=before}
 })
 
@@ -80,7 +80,7 @@ test('continuous Milan map projects every avenue onto the correct route distance
   }
 })
 
-test('Irregular neighbourhoods and both shorelines span 24 square kilometres without folded bends',async()=>{
+test('Irregular neighbourhoods and both shorelines span 23.6 square kilometres without folded bends',async()=>{
   const {shore,islands}=await import('../src/city-route.js')
 
   const {project,nearest}=await import('../src/atlas.js')
@@ -92,7 +92,7 @@ test('Irregular neighbourhoods and both shorelines span 24 square kilometres wit
     const east=x+(parkLink(d,x)?spacing-shore:shore)
     area+=8*(roadPoint(d,east).x-roadPoint(d,x-shore).x)
   }
-  assert.ok(Math.abs(area-24e6)<.5e6)
+  assert.ok(Math.abs(area-23.6e6)<.25e6)
   assert.ok(roads.length>1200)
   for(const {from,to,x} of islands){
     for(let d=from;d<to;d+=79)for(let l=x-shore;l<=x+shore;l+=19){
@@ -160,21 +160,21 @@ test('all four landmark districts have a drivable bridge to their neighbours',as
   }
 })
 
-test('Silverlake houses span the districts and coast traffic stays on land',async()=>{
+test('Mint buildings span the districts and coast traffic stays on land',async()=>{
   const {islands}=await import('../src/city-route.js')
   const styles=new Set()
   const s=new Drive()
   for(const {from,to,x} of islands){
     for(let d=from;d<to;d+=320){
       const mesh=cityBlock(d,null,null,x)
-      for(const plot of mesh.userData.plots)styles.add(plot.n%18)
+      for(const plot of mesh.userData.plots)styles.add(plot.model)
       mesh.geometry.dispose()
     }
     s.reset(from+220);s.l=x;s.cityStream=false;s.updateTraffic(0)
     assert.ok(s.traffic.length>0)
     for(const t of s.traffic)assert.ok(t.d>=from&&t.d<to)
   }
-  assert.equal(styles.size,18)
+  assert.equal(styles.size,6)
 })
 
 test('street coordinates preserve world speed on curves and on every lagoon crossing',async()=>{
@@ -373,4 +373,37 @@ test('Minimap and GPS sampling tolerate fractional road endpoints',async()=>{
     assert.ok(Math.hypot(q.d-e.b.d,q.l-e.b.l)<.001)
     traceStreet(e.b,e.a,16,(d,l)=>assert.ok(Number.isFinite(d+l)))
   }
+})
+
+test('Dash stations continue through every two-way bend',()=>{
+  for(const n of nodes){
+    if(n.trim||n.links.length!==2)continue
+    const [a,b]=n.links.map(e=>e.station+(n===e.b?e.direction*e.length:0))
+    assert.ok(Math.abs(a-b)<.001)
+  }
+})
+
+test('The east coast ends at Porta Romana without ghost bridge docks',async()=>{
+  const {islands,bridge,sights,islandAt}=await import('../src/city-route.js')
+  assert.equal(islands.length,4)
+  assert.equal(islandAt(2800).x,1400)
+  assert.equal(islandAt((await import("../src/city-route.js")).sightIslands[sights.findIndex(([,name])=>name.includes("Scala"))]).name,"Brera")
+  for(let j=40;j<5760;j+=160)assert.equal(bridge(j,1400),false)
+  assert.ok(nodes.every(p=>p.l<=2025))
+})
+
+test('Every shared neighbourhood mesh fits its streaming budget and includes a texture',async()=>{
+  const {readFile}=await import('node:fs/promises')
+  const {models}=await import('../src/milano-buildings.js')
+  let total=0
+  for(const name of models){
+    const data=await readFile(new URL('../public/models/'+name+'.bin',import.meta.url))
+    total+=data.length
+    const n=data.readUInt16LE(),count=data.readUInt16LE(2)
+    assert.ok(n>0&&count>0&&count%3===0&&count<=27000)
+    const offset=4+10*n
+    for(let i=0;i<count;i++)assert.ok(data.readUInt16LE(offset+i*2)<n)
+    assert.equal(data.toString('ascii',offset+count*2+8,offset+count*2+12),'WEBP')
+  }
+  assert.ok(total<1350000)
 })

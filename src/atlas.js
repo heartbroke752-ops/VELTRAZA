@@ -1,5 +1,5 @@
+import {paintCity} from './atlas-art.js'
 import {contourStation,surveyAt,piers} from './lagoon.js'
-import {paintCity,SEA} from './atlas-art.js'
 import {roadPoint,heading,LENGTH,sections,clamp} from './route.js'
 import {fountain,parkLink,headland,islands,spacing,islandAt,sightIslands,highlights,sightOffsets,shore,sights} from './city-route.js'
 import {roads,nodes,lots,quarter,itinerary,nearestStreet,traceStreet,traceLeg} from './quarters.js'
@@ -27,6 +27,34 @@ export function atlasMarkup(menu,bookmark,event){
     '<section><button id="overview" aria-label="Entire city">▦</button><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="homeMap" aria-label="Center on car">◎</button></section>'+
     '<footer><span id="mapStatus"></span>'+(flag?button('mapGo','Drive there')+button('mapJump','Jump there')+button('mapClear','Clear'):'')+'</footer>'
 }
+// A repeatable multiscale relief tile keeps zooming and panning registered
+// to the survey. No satellite downloads or position-dependent requests.
+let relief
+function terrain(ctx){
+  if(!relief){
+    relief=document.createElement('canvas')
+    relief.width=relief.height=512
+    const c=relief.getContext('2d'),image=c.createImageData(512,512)
+    const field=new Float32Array(512*512)
+    let seed=8021
+    for(let n=4;n<=512;n*=2){
+      const noise=Float32Array.from({length:n*n},()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5)
+      const at=(x,y)=>noise[(x%n)+n*(y%n)]
+      for(let i=0;i<field.length;i++){
+        const x=i%512*n/512,y=(i>>9)*n/512,a=Math.floor(x),b=Math.floor(y),u=x-a,v=y-b
+        field[i]+=((at(a,b)*(1-u)+at(a+1,b)*u)*(1-v)+(at(a,b+1)*(1-u)+at(a+1,b+1)*u)*v)*Math.pow(n,-.19)
+      }
+    }
+    for(let i=0;i<field.length;i++){
+      const h=field[i],light=58*(h-field[(i+513)%field.length]),rock=Math.max(0,h-.32)*108
+      image.data.set([39+34*h+rock+light,69+42*h+rock*.57+light,49+12*h+rock+light,255],i*4)
+    }
+    c.putImageData(image,0,0)
+  }
+  const pattern=ctx.createPattern(relief,'repeat')
+  pattern.setTransform(new DOMMatrix().scale(3.6))
+  return pattern
+}
 export function bindAtlas(menu,canvas){
   const state=menu.app.state,event=state.racing||state.competing
   const ctx=canvas.getContext('2d',{willReadFrequently:true}),root=menu.root
@@ -38,11 +66,12 @@ export function bindAtlas(menu,canvas){
     w=canvas.clientWidth;h=canvas.clientHeight
     const ratio=Math.min(2,devicePixelRatio)
     canvas.width=w*ratio;canvas.height=h*ratio
+    const land=terrain(ctx)
     const base=Math.min(w/448,h/318)
     if(view.overview){
       const left=w<520?0:w<701?130:198
-      view.zoom=Math.min((w-left-35)/10000,(h-108)/7200)/base
-      view.center=[-200,-2800]
+      view.zoom=Math.min((w-left-70)/9800,(h-150)/6450)/base
+      view.center=[-685,-2720]
       view.center[0]-=left/(base*view.zoom*2)
       if(w<520)view.center[1]+=24/(base*view.zoom)
     }
@@ -51,31 +80,27 @@ export function bindAtlas(menu,canvas){
     ctx.setTransform(ratio,0,0,ratio,0,0)
     const flag=event?null:menu.markAt()
     root.querySelector('#mapStatus').textContent=event?'Event in progress':flag==null?'Drag to pan   ·   Tap a street to set a waypoint':menu.mapStatus()
-    ctx.beginPath()
-    for(let a=x%64;a<w;a+=64){ctx.moveTo(a,0);ctx.lineTo(a,h)}
-    for(let b=y%64;b<h;b+=64){ctx.moveTo(0,b);ctx.lineTo(w,b)}
-    ctx.strokeStyle='#cbe3ed0b';ctx.stroke()
+    const sea=ctx.createRadialGradient(w*.5,h*.48,0,w*.5,h*.48,Math.max(w,h)*.69)
+    sea.addColorStop(0,'#073953');sea.addColorStop(.74,'#031e39');sea.addColorStop(1,'#01152d')
+    ctx.fillStyle=sea;ctx.fillRect(0,0,w,h)
     ctx.save()
     ctx.translate(x,y);ctx.scale(k,k)
-    ctx.fillStyle=SEA
-    ctx.fillRect(-20000,-20000,40000,40000)
+    ctx.lineJoin='round'
     ctx.save()
     ctx.rotate(angle)
     ctx.fillStyle='#a6977b'
     for(const [x,z,w,h] of piers)ctx.fillRect(x-w/2,z-h/2,w,h)
     ctx.restore()
-    const mid=nearest(...view.center),range=Math.hypot(w,h)*1.8/k+620
-    const whole=k<.3
-    if(whole)paintCity(ctx)
+    function stroke(p,color,width){
+      ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke(p)
+    }
+    ctx.lineJoin=ctx.lineCap='round'
+    const unit=Math.max(1,Math.min(2.1,1/k))
+    if(k<.3)paintCity(ctx,land)
     else{
+    const mid=nearest(...view.center),range=Math.hypot(w,h)*1.8/k+620
 
     for(const {x:origin,from,to} of islands){
-    for(let d=from;d<to;d+=80)if(parkLink(d,origin)){
-      ctx.beginPath()
-      for(let l=shore;l<=spacing-shore;l+=5)ctx.lineTo(...project(d,origin+l))
-      for(let l=spacing-shore;l>=shore;l-=5)ctx.lineTo(...project(d+80,origin+l))
-      ctx.fillStyle='#535c61';ctx.fill()
-    }
     const lo=Math.max(from,Math.floor((mid-range)/20)*20),hi=Math.min(to,mid+range)
     if(hi<=lo)continue
     for(const dir of [-1,1]){
@@ -84,17 +109,31 @@ export function bindAtlas(menu,canvas){
       for(let l=-shore;l<=shore;l+=25)ctx.lineTo(...project(end+dir*headland(l,origin,dir),origin+l))
       for(let l=shore;l>=-shore;l-=25)ctx.lineTo(...project(end,origin+l))
       ctx.closePath()
-      ctx.fillStyle='#535c61';ctx.fill()
-      ctx.strokeStyle='#8d9e95';ctx.lineWidth=14;ctx.stroke()
+      ctx.fillStyle=land;ctx.fill()
+      ctx.strokeStyle='#ecd5a3';ctx.lineWidth=13;ctx.stroke()
     }
-    for(const [extent,color] of [[shore,'#9caa9d'],[599,'#303b40']]){
+    for(const [extent,color] of [[shore,'#dcc797'],[609,land]]){
       ctx.beginPath()
       for(let d=lo;d<hi;d+=16)ctx.lineTo(...project(d,origin-extent))
       for(let l=-extent;l<extent;l+=16)ctx.lineTo(...project(hi,origin+l))
       for(let d=hi;d>lo;d-=16)ctx.lineTo(...project(d,origin+extent))
       for(let l=extent;l>=-extent;l-=16)ctx.lineTo(...project(lo,origin+l))
-      ctx.closePath();ctx.fillStyle=color;ctx.fill()
+      ctx.closePath()
+      if(extent===shore){
+        for(const [r,tint] of [[220,'#007b9d20'],[112,'#00a3bc36'],[58,'#16d6d873'],[21,'#adf8efbc']]){
+          ctx.lineWidth=r;ctx.strokeStyle=tint;ctx.stroke()
+        }
+      }
+      ctx.fillStyle=color;ctx.fill()
     }
+    }
+    // Connected promenades cover the inner bank highlights.
+    for(const {x:origin,from,to} of islands)
+    for(let d=from;d<to;d+=80)if(parkLink(d,origin)){
+      ctx.beginPath()
+      for(let l=shore-25;l<=spacing-shore+25;l+=5)ctx.lineTo(...project(d,origin+l))
+      for(let l=spacing-shore+25;l>=shore-25;l-=5)ctx.lineTo(...project(d+80,origin+l))
+      ctx.fillStyle=land;ctx.fill()
     }
     // Contours follow the two sides of the raised cosine ridge.
     for(let level=2;level<88;level+=7){
@@ -110,8 +149,8 @@ export function bindAtlas(menu,canvas){
         for(let step=0;step<5;step++)station+=d-contourStation(station,l)
         ctx.lineTo(...project(station,l))
       }
-      ctx.closePath();ctx.fillStyle=level===2?'#234638':'#89b77c0a';ctx.fill()
-      ctx.strokeStyle='#a2d9a04a';ctx.lineWidth=Math.max(1,.72/k);ctx.stroke()
+      ctx.closePath();ctx.fillStyle=level===2?'#1b411e22':'#89b77c05';ctx.fill()
+      ctx.strokeStyle='#a2d9a02c';ctx.lineWidth=Math.max(1,.72/k);ctx.stroke()
     }
     if(k>.16){
       ctx.fillStyle='#66986e'
@@ -122,7 +161,7 @@ export function bindAtlas(menu,canvas){
         }
       }
     }
-    const palette=['#47545b','#536065','#43505a','#596369','#465256','#404d52']
+    const palette=['#997762','#ad9d88','#737270','#c6aa8c','#837264','#70665f']
     const tiles=palette.map(()=>new Path2D())
     for(const p of lots){
       if(p.style<.09||Math.abs(p.d-mid)>range)continue
@@ -130,7 +169,7 @@ export function bindAtlas(menu,canvas){
       if(Math.abs(x+k*u-w/2)>w/2+65||Math.abs(y+k*v-h/2)>h/2+65)continue
       const tile=tiles[p.n%tiles.length]
       if(k<.13){
-        const r=Math.min(17,p.width*.94)
+        const r=Math.min(17,p.width*.74)
         tile.rect(u-r,v-r,2*r,2*r)
       }else{
         const a=Math.cos(p.angle),b=Math.sin(p.angle)
@@ -143,24 +182,19 @@ export function bindAtlas(menu,canvas){
       }
     }
     tiles.forEach((tile,i)=>{ctx.fillStyle=palette[i];ctx.fill(tile)})
-    }
     const paths=[new Path2D(),new Path2D(),new Path2D()]
     function trace(path,a,b){
       path.moveTo(...project(a.d,a.l))
       traceStreet(a,b,k<.2?16:4,(d,l)=>path.lineTo(...project(d,l)))
     }
-    if(!whole)for(const e of roads)if(Math.abs(e.a.d-mid)<range+500)
+    for(const e of roads)if(Math.abs(e.a.d-mid)<range+500)
       trace(paths[e.kind==='street'?e.w<4?0:1:2],e.a,e.b)
-    function stroke(p,color,width){
-      ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke(p)
-    }
-    ctx.lineJoin=ctx.lineCap='round'
-    const unit=Math.max(1,Math.min(1.9,1/k))
     paths.forEach((p,i)=>stroke(p,'#192429',(10+i*4)*unit))
-    paths.forEach((p,i)=>stroke(p,['#93a5aa','#d1d9d6','#fff2cc'][i],(6+i*3)*unit))
-    if(!whole)for(const n of nodes)if(n.circle){
+    paths.forEach((p,i)=>stroke(p,['#beaF99','#e3d9c6','#fff1cf'][i],(6+i*4)*unit))
+    for(const n of nodes)if(n.circle){
       ctx.beginPath();ctx.arc(...project(n.d,n.l),Math.max(7,1/k),0,Math.PI*2)
       ctx.fillStyle='#496541';ctx.fill();ctx.lineWidth=Math.max(3,.7/k);ctx.strokeStyle='#efd294';ctx.stroke()
+    }
     }
     if(flag!=null){
       const route=new Path2D(),points=itinerary(state,{d:flag,l:menu.markLane||0})
@@ -173,8 +207,8 @@ export function bindAtlas(menu,canvas){
       ctx.fillStyle=color;ctx.beginPath();ctx.arc(a,b,r,0,Math.PI*2);ctx.fill()
     }
     function label(a,b,name,color){
-      ctx.font='bold 12px Arial';ctx.textAlign='center'
-      ctx.lineWidth=4;ctx.strokeStyle='#10171d';ctx.strokeText(name,a,b)
+      ctx.font=w>900?'bold 15px Arial':'bold 12px Arial';ctx.textAlign='center'
+      ctx.lineWidth=5;ctx.strokeStyle='#081016';ctx.strokeText(name,a,b)
       ctx.fillStyle=color;ctx.fillText(name,a,b)
     }
     if(k>.24)for(const side of [-1,1]){
@@ -200,7 +234,7 @@ export function bindAtlas(menu,canvas){
       if(a<0||a>w||b<0||b>h)continue
       pins.push({a,b,id,width:name.length*3.25})
       dot(a,b,9,'#161c22');dot(a,b,5,'#ffcd32')
-      label(a,b-16,w<700&&k<.055?'0'+(highlights.indexOf(id)+1):name,'#fff4ce')
+      label(a,b-19,w<700&&k<.055?'0'+(highlights.indexOf(id)+1):name,'#fff4ce')
     }
     if(flag!=null){
       const [a,b]=screen(flag,menu.markLane||0)
@@ -212,7 +246,7 @@ export function bindAtlas(menu,canvas){
     ctx.save();ctx.translate(a,b);ctx.rotate(angle+heading(state.d,state.l)+state.yaw)
     ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(9,9);ctx.lineTo(0,5);ctx.lineTo(-9,9);ctx.closePath()
     ctx.fillStyle='#58f7df';ctx.fill();ctx.restore()
-    label(a,b+33,'YOU','#64ffe8')
+    label(a,Math.min(b+33,h-55),'YOU','#64ffe8')
     const bottom=w<611&&flag!=null?112:84
     ctx.save();ctx.translate(43,bottom===112?h-168:h-141);ctx.rotate(angle)
     ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(0,-13);ctx.lineTo(-6,8);ctx.lineTo(0,4);ctx.lineTo(6,8);ctx.fill()
@@ -257,7 +291,7 @@ export function bindAtlas(menu,canvas){
   canvas.onpointerup=e=>{
     pointers.delete(e.pointerId)
     if(!moved&&!event){
-      const pin=pins.find(({a,b,width,id})=>Math.hypot(e.clientX-a,e.clientY-b)<15||Math.abs(e.clientX-a)<width&&Math.abs(e.clientY-b+(id<0?-20:20))<10)
+      const pin=pins.find(({a,b,width,id})=>Math.hypot(e.clientX-a,e.clientY-b)<15||Math.abs(e.clientX-a)<width&&Math.abs(e.clientY-b+(id<0?-23:19))<10)
       if(pin){if(pin.id===-2)piazza();else if(pin.id===-1)ridge();else menu.act('site-'+pin.id);return}
       const {d,l}=unproject((e.clientX-x)/k,(e.clientY-y)/k)
       const island=islandAt(l)

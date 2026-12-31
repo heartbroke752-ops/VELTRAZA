@@ -1,6 +1,5 @@
-// A separate route is selected before the shared physics tables are built.
-const route=new URLSearchParams(globalThis.location?.search).get('map')
-export const milan=route==='milan'||(route===null&&globalThis.location?.pathname==='/')
+// Browser and worker entries share one map, including legacy links.
+export const milan=typeof globalThis.location?.pathname==='string'||new URLSearchParams(globalThis.location?.search).get('map')==='milan'
 export const mapSuffix=milan?'-laguna-v1':''
 export const districts=['Duomo','Castello Sforzesco','Arco della Pace','Porta Nuova','CityLife','Navigli']
 export const sights=[
@@ -20,14 +19,14 @@ export const sights=[
 
 export const fountain={d:2700,l:22,arrival:2650,radius:7}
 export const cityLength=5760,spacing=1400
-// The five districts share a common street survey but have staggered shorelines.
+// The four districts share a common street survey but have staggered shorelines.
 export const islands=[
   {x:-2800,from:2880,to:5440,name:'San Luca'},
   {x:-1400,from:1440,to:5280,name:'Brera'},
   {x:0,from:0,to:cityLength,name:'Milano'},
   {x:1400,from:800,to:4480,name:'Porta Romana'}
 ]
-export const islandAt=l=>islands[Math.max(0,Math.min(3,Math.round(l/spacing)+2))]
+export const islandAt=l=>islands[Math.max(0,Math.min(islands.length-1,Math.round(l/spacing)+2))]
 export const sightIslands=[0,0,0,0,0,0,0,0,1400,-1400,-2800,-1400]
 export const sightOffsets=[-36,31,-43,30,-37,42,48,44,44,-39,30,-42]
 export const highlights=[0,8,9,10,11]
@@ -42,7 +41,7 @@ export const exploring=s=>milan&&(s.mode==='drive'||s.mode==='pair')
 
 export function bridge(j,left){
   const right=left+spacing
-  if(left< -2800||right>1400||j<firstJunction||j>lastJunction)return false
+  if(left< -2800||right>islands.at(-1).x||j<firstJunction||j>lastJunction)return false
   const a=islandAt(left),b=islandAt(right)
   if(parkLink(j,left))return true
   if(left===-2800)return [3080,3400,4040,4680,5000].includes(j)

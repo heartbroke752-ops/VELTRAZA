@@ -272,10 +272,10 @@ export function roadData(start,city=false,origin=0){
         const gap=Math.min(t,e.length-t)
         const clearance=end.trim?Math.min(30,gap-end.trim+5):30
         const signal=end.signal?Math.min(30,gap):30
-        const station=e.kind==='main'?e.a.d+t:t
+        const station=e.station+e.direction*t
         for(let j=0;j<cuts.length;j++){
           const p=along(e,t,cuts[j]*roadWidth(e,t)/4.585)
-          const idx=road.vertex(roadPoint(p.d,p.l),cuts[j],station,[0,-clearance,-signal])
+          const idx=road.vertex(roadPoint(p.d,p.l),cuts[j],station,[e.kind==='main'&&!origin?0:-.25,-clearance,-signal])
           if(i&&j)road.quad(idx-8,idx-7,idx,idx-1)
         }
       }

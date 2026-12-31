@@ -33,6 +33,7 @@ import {ContactTrails} from './contact-trails.js'
 import {Leaves} from './leaves.js'
 import {Rainfall} from './weather.js'
 import {CrashFX} from './crash-fx.js'
+import {buildings} from './milano-buildings.js'
 import {loadVillages} from './villages.js'
 import {SunCache} from './sun-cache.js'
 import {Optics} from './optics.js'
@@ -158,7 +159,8 @@ export class Renderer {
     this.crashes=new CrashFX(this.scene,this.u)
     this.u.crashLight={value:this.crashes.heat}
     if(milan){
-      const [cockpit,lampGlass,houses]=await Promise.all([loadCockpit(this.u),loadLampGlass(this.u),loadVillages(this.u,this.r,images,true)])
+      const citySurface=city.cityMaterial(this.u)
+      const [cockpit,lampGlass,houses]=await Promise.all([loadCockpit(this.u),loadLampGlass(this.u),buildings(this.u,citySurface)])
       this.houses=houses
       this.scene.add(houses.root)
       this.city=city.cityBlock
@@ -168,7 +170,7 @@ export class Renderer {
       this.lampGlass=lampGlass
       this.scene.add(cockpit.root,lampGlass.root)
       this.materials=surfaceMaterials(this.u)
-      this.materials.city=city.cityMaterial(this.u)
+      this.materials.city=citySurface
       this.scene.add(city.ocean(this.materials.city))
       this.u.sight.value=this.view.sight
     }else{

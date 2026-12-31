@@ -169,7 +169,7 @@ void main(){
   // Depth and footprint of the deck combs are tied to the same bay
   // survey used for axle impulses and the two close-spaced audio taps.
   float spanAA=clamp(fwidth(d),.001,.53);
-  if(timedRun>.5){
+  if(timedRun>.5${milan?'&&paint.r>-.1&&paint.g<0.':''}){
     // Timing transponders read the centre of each stripe. Scrub away a
     // little of the temporary chalk on the same wheel tracks as the road.
     float split=abs(d-round(d/${milan?'960.':'4000.'})*${milan?'960.':'4000.'});

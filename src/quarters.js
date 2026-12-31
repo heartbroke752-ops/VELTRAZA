@@ -43,7 +43,7 @@ function surveyCorners(){
       continue
     }
     const [a,b]=arms,theta=abs(wrap(a.angle-b.angle))*.5
-    const run=min(42,a.e.length*.42,b.e.length*.42)
+    const run=min(62,a.e.length*.46,b.e.length*.46)
     const radius=run*Math.tan(theta),sweep=Math.PI/2-theta
     const k=run/(2*Math.cos(theta)**2)
     const d=n.d+k*(a.u+b.u),l=n.l+k*(a.v+b.v)
@@ -63,7 +63,7 @@ function surveyCorners(){
     e.length+=e.lead+e.tail-(e.first?.run||0)-(e.last?.run||0)
     const a=e.first?alongArc(e.first,e.lead,1,0):e.a
     e.d0=a.d;e.l0=a.l
-    const pad=e.first||e.last?45:0
+    const pad=e.first||e.last?65:0
     for(let i=Math.floor((min(e.a.d,e.b.d)-pad)/80);i<=Math.floor((max(e.a.d,e.b.d)+pad)/80);i++)
       for(let j=Math.floor((min(e.a.l,e.b.l)-pad)/80);j<=Math.floor((max(e.a.l,e.b.l)+pad)/80);j++)put(buckets,i*100+j,e)
   }
@@ -122,7 +122,7 @@ export function nearbyLots(d,l,fn){
 // Shared stations keep kerbs and pavement on the asphalt boundary.
 // Bridges span more world metres per survey metre than inland streets.
 export function roadSteps(e,lo,hi){
-  return Math.max(1,Math.ceil((hi-lo)/(e.kind==='bridge'?.8:hi<=e.lead||lo>=e.length-e.tail?1.65:3.5)))
+  return Math.max(1,Math.ceil((hi-lo)/(e.kind==='bridge'?.8:hi<=e.lead||lo>=e.length-e.tail?1.1:3.5)))
 }
 export function outskirts(d,l){
   const west=min(1,max(0,(-l-1460)/1250))
@@ -226,9 +226,32 @@ function layout({from,to,x}){
     }
   }
 }
+// Carry a signed paint station around a two-road bend even if the
+// adjoining edge was surveyed in the opposite direction.
+function stripeStations(){
+  for(const seed of roads){
+    if(seed.station!==undefined)continue
+    seed.station=seed.kind==='main'?seed.a.d:0
+    seed.direction=1
+    const stack=[seed]
+    while(stack.length){
+      const e=stack.pop()
+      for(const n of [e.a,e.b]){
+        if(n.trim||n.links.length!==2)continue
+        const q=n.links.find(edge=>edge!==e)
+        if(q.station!==undefined)continue
+        const at=e.station+(n===e.b?e.length*e.direction:0)
+        q.direction=e.direction*((n===e.b)===(n===q.a)?1:-1)
+        q.station=at-(n===q.b?q.direction*q.length:0)
+        stack.push(q)
+      }
+    }
+  }
+}
 function build(){
   for(const region of islands)layout(region)
   surveyCorners()
+  stripeStations()
   for(const n of nodes){
     const x=Math.round(n.l/spacing)*spacing
     quarter(Math.floor(n.d/80)*80,x).junctions.push(n)
@@ -398,7 +421,8 @@ export function traceStreet(a,b,step,visit){
   const e=a.e||b.e||a.links.find(v=>v.a===b||v.b===b)
   const station=p=>p.e?p.t:p===e.a?0:e.length
   const start=station(a),end=station(b)
-  const count=Math.ceil(abs(end-start)/step)
+  // A short survey interval can cover a long stretch of open water.
+  const count=Math.ceil(abs(end-start)/(e.kind==='bridge'?min(step,1.5):step))
   for(let i=1;i<=count;i++){
     const p=along(e,start+(end-start)*i/count)
     visit(p.d,p.l)
