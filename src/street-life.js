@@ -1,6 +1,6 @@
 import {directionAt} from './lagoon.js'
 import * as T from 'three'
-import {nodes,roads,along} from './quarters.js'
+import {nodes,roads,along,mountain} from './quarters.js'
 import {roadPoint,heading,clamp,random} from './route.js'
 import {light,phase} from './city-traffic.js'
 
@@ -119,7 +119,7 @@ export class StreetLife{
         for(let t=23;t<e.length-12;t+=48){
           const cycle=time*.09+t+e.id
           const p=along(e,t+9*sin(cycle),(e.w+1.8)*(t%5<2?1:-1))
-          if(Math.hypot(p.d-s.d,p.l-s.l)<106)
+          if(!mountain(p.d,p.l)&&Math.hypot(p.d-s.d,p.l-s.l)<106)
             this.person(p.d,p.l,e.angle+(cos(cycle)>0?0:PI),e.id+t,time,abs(cos(cycle))>.16)
         }
       }

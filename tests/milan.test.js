@@ -255,3 +255,32 @@ test('Monte Verde climbs above the lagoon and meets every bridge at sea level',a
   }
   assert.ok(trees>600)
 })
+
+test('The upper forest has rock cuts and continuous roadside protection clear of traffic',async()=>{
+  const {quarter}=await import('../src/quarters.js')
+  const {cityContact}=await import('../src/city-contact.js')
+  let count=0,trees=0,rocks=0,hit=false
+  for(let d=3760;d<5440;d+=80){
+    const q=quarter(d,-2800)
+    assert.equal(q.homes.length,0)
+    assert.ok(q.junctions.every(n=>!n.signal&&!n.circle))
+    trees+=q.trees.length
+    for(const p of q.rocks){
+      assert.ok(nearestStreet(p.d,p.l).distance>=p.r+7-.001)
+      rocks++
+    }
+    for(const p of q.rails){
+      count++
+      for(const t of [p.t,p.t+5]){
+        const a=along(p.e,t,p.side*(p.e.w+1.05))
+        assert.ok(nearestStreet(a.d,a.l).distance>=4.5)
+      }
+      if(!hit&&p.e.kind==='main'){
+        const s={d:p.d,l:p.l-1,vel:6,sideVel:0,rot:0,yaw:Math.PI/2,impact(){hit=true}}
+        cityContact(s)
+        assert.ok(s.l<p.l-1&&s.vel<1)
+      }
+    }
+  }
+  assert.ok(hit&&count>500&&trees>4000&&rocks>350)
+})

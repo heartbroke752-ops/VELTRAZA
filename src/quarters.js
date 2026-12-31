@@ -53,7 +53,7 @@ export function nearbyLots(d,l,fn){
 const blocks=new Map()
 export function quarter(start,x){
   const k=start*10000+x
-  if(!blocks.has(k))blocks.set(k,{streets:[],homes:[],junctions:[],trees:[]})
+  if(!blocks.has(k))blocks.set(k,{streets:[],homes:[],junctions:[],trees:[],rails:[],rocks:[]})
   return blocks.get(k)
 }
 const dist=(a,b)=>hypot(a.d-b.d,a.l-b.l)
@@ -208,7 +208,48 @@ function build(){
     }
   }
 }
-if(milan)build()
+// Generate the reserve after the town so its density cannot move a city lot.
+export const mountain=(d,l)=>d>=3760&&d<5440&&l>=-3425&&l<=-2175
+function reserveForest(){
+  for(const n of nodes)if(mountain(n.d,n.l))n.circle=n.signal=false
+  for(const list of [lots,...parcels.values()]){
+    for(let i=list.length-1;i>=0;i--)if(mountain(list[i].d,list[i].l))list.splice(i,1)
+  }
+  const block=d=>quarter(Math.floor(d/80)*80,-2800)
+  for(let d=3760;d<5440;d+=80){
+    const q=block(d)
+    q.homes.length=0
+    // Clusters leave occasional clear views into the valley.
+    for(let i=0;i<310;i++){
+      const z=d+random()*80,l=-3390+random()*1180
+      if(nearestStreet(z,l).distance<11||Math.sin(z*.023+l*.011)+Math.cos(l*.035-z*.006)<-.98)continue
+      q.trees.push({d:z,l,k:1.7+random()*1.56})
+    }
+    for(let i=0;i<14;i++){
+      const z=d+random()*80,l=-3370+random()*1130
+      const r=min(39,nearestStreet(z,l).distance-11)
+      if(r>8)q.rocks.push({d:z,l,r,h:r*(.8+random()*1.7)})
+    }
+  }
+  for(const e of roads){
+    if(e.x!==-2800||e.kind==='bridge')continue
+    const side=e.kind==='main'?1:e.a.l< -2800?-1:1
+    // Continuous steel on the exposed edge, interrupted at junctions.
+    for(let t=14;t+5<e.length-13;t+=5){
+      const p=along(e,t+2.5,side*(e.w+1.05))
+      if(!mountain(p.d,p.l)||nearestStreet(p.d,p.l).e!==e)continue
+      block(p.d).rails.push({...p,e,t,side})
+    }
+    for(let t=24;t<e.length-23;t+=10){
+      const r=5+random()*5
+      const p=along(e,t,-side*(e.w+3+r))
+      if(!mountain(p.d,p.l)||nearestStreet(p.d,p.l).distance<r+7)continue
+      if(e.kind!=='main'&&random()<.5)continue
+      block(p.d).rocks.push({...p,r,h:r*(1.1+1.1*random())})
+    }
+  }
+}
+if(milan){build();reserveForest()}
 
 export function itinerary(start,end){
   const a=nearestStreet(start.d,start.l),b=nearestStreet(end.d,end.l)

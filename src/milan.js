@@ -19,7 +19,7 @@ export function cityMaterial(uniforms){
       gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
     }`,
     fragmentShader:common+`
-    uniform sampler2D wallAtlas;
+    uniform sampler2D wallAtlas,schist;
     varying vec3 P,N,C;
     varying vec2 detail;
     void main(){
@@ -59,6 +59,13 @@ export function cityMaterial(uniforms){
         c*=.81+.18*sin(y*3.3);
         if(fract(x*.68)<.05||abs(y-2.14)<.044)c=vec3(.06,.05,.044);
         if(y>2.2)glow=.12+dusk*.43;
+      }else if(kind>8.5){
+        vec2 uv=vec2(.83*P.x+.39*P.z+.52*P.y,P.z-.37*P.x+.81*P.y);
+        vec4 coarse=texture2D(schist,uv*.19),fine=texture2D(schist,uv*1.24);
+        vec3 grain=vec3(fine.r-.5,coarse.g-.5,fine.g-.5);
+        n=normalize(n+.52*(grain-n*dot(grain,n)));
+        float moss=smoothstep(.46,.85,coarse.a*.62+fine.a*.24+max(0.,n.y)*.22);
+        c=mix(C,vec3(.107,.147,.056),moss)*(.38+.78*coarse.b+.48*fine.b);
       }else if(kind>7.5){
         c=mix(vec3(.034,.37,.39),vec3(.9,.97,.94),smoothstep(.1,.9,sin(P.x*2.+P.z*.6+clock*2.)*.42+.5));
       }else if(kind>6.5){
@@ -149,9 +156,36 @@ export function cityBlock(start,material,forest,origin=0){
     }
   }
   const crossing=start+40
-  const {streets,homes,junctions}=quarter(start,origin)
+  const {streets,homes,junctions,rocks,rails}=quarter(start,origin)
   const upland=origin===-2800&&start>=3680
   for(const p of quarter(start,origin).trees)frame(p.d,p.l-origin).tree(0,0,0,p.k)
+  // Fractured rock spurs use the same schist texture as Silverlake.
+  for(const {d,l,r,h} of rocks){
+    const tint=.135+rng()*.14
+    const rim=Array.from({length:8},(_,i)=>{
+      const a=i*tau/8,rad=r*(.78+.21*rng())
+      return [0,1,2,3].map(k=>{
+        const radius=rad*[1,.91,.64,.03][k]
+        const height=k?h*[0,.37,.83,1][k]*(k===3?1:.82+rng()*.26):-r*.55
+        return roadPoint(d+Math.cos(a)*radius,l-origin+Math.sin(a)*radius,height)
+      })
+    })
+    for(let i=0;i<8;i++)for(let k=0;k<3;k++){
+      const a=rim[i],z=rim[(i+1)%8],c=tint*(.7+.42*rng())
+      b.face(a[k],z[k],z[k+1],a[k+1],[c,c*.91,c*.8],9)
+    }
+  }
+  for(const {e,t,side,d,l} of rails){
+    const v=(u,y,w=0)=>{
+      const p=along(e,u,side*(e.w+1.05+w))
+      return roadPoint(p.d,p.l-origin,y)
+    }
+    const {box}=frame(d,l-origin,e.angle)
+    box(0,-.28,0,.16,1.18,.16,iron)
+    for(const [y,z,w,a,color] of [[.44,.61,0,-.11,stone],[.61,.72,-.11,0,iron],[.72,.9,0,-.11,stone],[.9,.94,-.11,.04,chalk]])
+      b.face(v(t,y,w),v(t+5,y,w),v(t+5,z,a),v(t,z,a),color)
+    if(t%20===14)box(-side*.11,.79,0,.08,.14,.28,cream,3)
+  }
   // Continuous ground with sand only on the exposed banks.
   const dx=upland?10:25,dz=upland?8:20
   for(let l=-shore;l<shore;l+=dx)for(let z=0;z<80;z+=dz){
@@ -165,6 +199,10 @@ export function cityBlock(start,material,forest,origin=0){
       const v=(t,w,h)=>{const p=along(e,t,w*side);return roadPoint(p.d,p.l-origin,h)}
       for(let t=lo;t<hi;t+=7){
         const end=Math.min(hi,t+7),w=e.w
+        if(upland&&start>=3760){
+          b.face(v(t,w,-.03),v(end,w,-.03),v(end,w+2,-.09),v(t,w+2,-.09),[.21,.185,.132],9)
+          continue
+        }
         const curb=t>10&&end<e.length-10?.063:-.013
         b.face(v(t,w-.06,curb),v(end,w-.06,curb),v(end,w+5,curb),v(t,w+5,curb),stone,5)
         if(curb>0)b.face(v(t,w,-.05),v(t,w,curb),v(end,w,curb),v(end,w,-.05),chalk)

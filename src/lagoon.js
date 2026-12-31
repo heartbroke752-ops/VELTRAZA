@@ -46,6 +46,12 @@ function district(d,l){
 }
 function across(d,l){
   const x=district(d,l)
+  // Bend the summit drive and all of its verges together. Fade to
+  // zero before each waterfront, preserving the original bridge abutments.
+  if(d>3760&&d<5440&&Math.abs(l+2800)<550){
+    const u=(l+2800)/550,f=min(1,(d-3760)/180,(5440-d)/180)
+    return x+(1-u*u)**2*f*f*(3-2*f)*(21*sin(.016*(d-36))+8*sin(.029*(d-36)))
+  }
   if(d>=460||Math.abs(l)>=440)return x
   // The starting piazza is level and square before the first sweeping turn.
   const f=max(0,min(1,(d-110)/350)),g=max(0,min(1,(Math.abs(l)-120)/320))
