@@ -1,3 +1,4 @@
+import {directionAt} from './lagoon.js'
 import * as T from 'three'
 import {channel,allLanes,islandAt,coast,blockLength,firstJunction,lastJunction,junction} from './city-route.js'
 import {roadPoint,heading,clamp,random} from './route.js'
@@ -47,7 +48,7 @@ export class StreetLife{
     this.pools=[this.box,this.round,this.limb]
   }
   signal(j,l,dir,cross,time){
-    const a=heading(j)+(cross?PI/2:0)+(dir<0?PI:0)
+    const a=heading(j,l)+(cross?directionAt(j,l,PI/2):0)+(dir<0?PI:0)
     const pole=roadPoint(j+(cross?-dir*6.7:-dir*7.1),l+(cross?-dir*5.6:dir*5.3))
     const p=(x,y,z)=>new T.Vector3(pole.x+x*cos(a)+z*sin(a),pole.y+y,pole.z+x*sin(a)-z*cos(a))
     const state=light(j,time,cross)
@@ -66,7 +67,7 @@ export class StreetLife{
   person(d,l,angle,seed,time,moving=true){
     const rng=random(seed),scale=.91+.19*rng(),coat=coats[Math.floor(rng()*coats.length)]
     const skin=skins[Math.floor(rng()*skins.length)],trousers=rng()<.5?0x273749:0x453c38
-    const a=heading(d)+angle,origin=roadPoint(d,l,.063)
+    const a=heading(d,l)+directionAt(d,l,angle),origin=roadPoint(d,l,.063)
     const t=time*(5.3+rng())+rng()*6.28,step=moving?sin(t):0
     const bob=.032*step*step
     const point=(x,y,z)=>new T.Vector3(origin.x+scale*(x*cos(a)+z*sin(a)),origin.y+scale*y,origin.z+scale*(x*sin(a)-z*cos(a)))

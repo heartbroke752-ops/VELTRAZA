@@ -102,13 +102,13 @@ export class Chart{
         for(const l of waterways){
           c.beginPath()
           for(let d=start;d<=start+80;d+=10){
-            const p=roadPoint(d,bankAt(d,l));c.lineTo(p.x,p.z)
+            const p=roadPoint(d,bankAt(d,l,x));c.lineTo(p.x,p.z)
           }
           c.stroke()
         }
         if(channel(start,x)){
           c.lineWidth=80;c.beginPath()
-          for(const l of [-625,625]){
+          for(let l=-625;l<=625;l+=25){
             const p=roadPoint(start+40,l);c.lineTo(p.x,p.z)
           }
           c.stroke();continue
@@ -145,8 +145,12 @@ export class Chart{
       for(let k=lo;k<=hi;k++){
         const at=k*CHUNK+40
         if(at<from||at>=to||junction(at)!==at)continue
-        const p=roadPoint(at,-coast),q=roadPoint(at,bridge(at,x)?spacing-coast:coast)
-        c.moveTo(p.x,p.z);c.lineTo(q.x,q.z)
+        const end=bridge(at,x)?spacing-coast:coast
+        for(let l=-coast;l<=end;l+=10){
+          const p=roadPoint(at,l)
+          if(l===-coast)c.moveTo(p.x,p.z)
+          else c.lineTo(p.x,p.z)
+        }
       }
       c.stroke()
       c.fillStyle='#ffd085'

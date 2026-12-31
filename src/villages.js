@@ -1,3 +1,4 @@
+import {axes} from './lagoon.js'
 // Lago di Sera towns. The authored kit and its atlas live in art/Villages.blend.
 // Each street block has one draw per pass. Merge the models on demand so the
 // rest of the 24 km drive never pays for a full town's detailed geometry.
@@ -724,13 +725,14 @@ function cityKit(kit,material){
     lastD=s.d;lastL=s.l
     for(const mesh of pool.values())mesh.count=0
     for(const g of chunks.values())for(const {d,l,front,n} of g.userData.plots||[]){
-      const distance=Math.hypot((d-s.d)*(1-l*curve(d)),l-s.l)
+      const distance=Math.hypot(d-s.d,l-s.l)
       if(distance>268)continue
       const id=names[n%names.length],mesh=batch(id,distance<51)
       const slot=mesh.count++
-      const width=Math.min(18,17.7*(1-l*curve(d)))
+      const frame=axes(d,l)
+      const width=Math.min(22,17.7*frame.along)
       scale.set(width/widths[id],.92+.09*(n%5),1.15)
-      matrix.makeRotationY(-sideHeading(d,front)).scale(scale).setPosition(roadPoint(d,l,.065))
+      matrix.makeRotationY(-frame.heading-front*Math.PI*.5).scale(scale).setPosition(roadPoint(d,l,.065))
       mesh.setMatrixAt(slot,matrix)
       mesh.setColorAt(slot,color.fromArray(tintOptions[(n+Math.floor(n/18))%tintOptions.length]))
     }

@@ -228,8 +228,9 @@ export function roadData(start,city=false,origin=0){
       const lanes=bridge(j,origin)?[...avenues,spacing-coast]:avenues
       for(let n=1;n<lanes.length;n++){
         const offset=lanes[n-1]+origin,avenue=lanes[n]-lanes[n-1]
-        for(let i=0;i<=24;i++){
-          const l=offset+4.585+(avenue-9.17)*i/24
+        const count=avenue>200?128:32
+        for(let i=0;i<=count;i++){
+          const l=offset+4.585+(avenue-9.17)*i/count
           for(let k=-3;k<=3;k++){
             const idx=road.vertex(roadPoint(j+k*2,l),-k*1.5,30000+l)
             if(i&&k>-3)road.quad(idx-8,idx-1,idx,idx-7)

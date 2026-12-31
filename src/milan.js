@@ -1,9 +1,10 @@
 import * as T from 'three'
+import {islets,rim,piers} from './lagoon.js'
 import {common} from './light.js'
 import {Batch} from './road.js'
-import {CHUNK,roadPoint as world,heading,curve,random,stageAt} from './route.js'
+import {CHUNK,roadPoint as world,random,stageAt} from './route.js'
 import {facades} from './milan-detail.js'
-import {forecourt,headland,islandAt,cityLength,bridge,spacing,sightIslands,sightOffsets,waterways,bankAt,channel,sights,avenue,junction,coast,shore,avenues} from './city-route.js'
+import {parkLink,canalWidth,forecourt,headland,islandAt,cityLength,bridge,spacing,sightIslands,sightOffsets,waterways,bankAt,channel,sights,avenue,junction,coast,shore,avenues} from './city-route.js'
 
 // The block shares materials and textures across all visible streets.
 export function cityMaterial(uniforms){
@@ -87,10 +88,12 @@ const chalk=[.81,.75,.63],marble=[.95,.87,.79],brick=[.51,.156,.077],iron=[.056,
 const walls=[chalk,[.78,.43,.25],[.86,.68,.41],[.69,.43,.35],[.67,.65,.53],[.59,.66,.63]]
 const tau=Math.PI*2
 export function cityBlock(start,material,forest,origin=0){
-  const roadPoint=(d,l=0,h=0)=>world(d,l+origin,h)
+  // Assemble in street coordinates, then project the finished surfaces so
+  // road seams, bridge decks, paths and canals follow exactly the same bends.
+  const roadPoint=(d,l=0,h=0)=>new T.Vector3(l+origin,3+h,-d)
   const plots=[],sites=[],b=new Batch(),rng=random(start+83171+origin),zone=stageAt(start)
   // x is lateral, z follows the street. Landmarks share a rigid local frame.
-  function frame(d,l,a=heading(d)){
+  function frame(d,l,a=0){
     const base=roadPoint(d,l),c=Math.cos(a),s=Math.sin(a)
     const p=(x,y,z)=>new T.Vector3(base.x+c*x+s*z,base.y+y,base.z+s*x-c*z)
     function box(x,y,z,w,h,t,color,detail=0,turn=0){
@@ -120,6 +123,13 @@ export function cityBlock(start,material,forest,origin=0){
     }
     return {p,box,ring,tree,arch}
   }
+  if(parkLink(start,origin)){
+    for(let l=shore;l<spacing-shore;l+=5){
+      const v=(u,z)=>roadPoint(start+z,u,.004)
+      for(let z=0;z<80;z+=8)b.face(v(l,z),v(l+5,z),v(l+5,z+8),v(l,z+8),green)
+      if(l%20===0)frame(start+16,l).tree(0,0,0,1.45)
+    }
+  }
   const region=islandAt(origin)
   for(const dir of [-1,1]){
     const end=dir<0?region.from:region.to
@@ -140,7 +150,7 @@ export function cityBlock(start,material,forest,origin=0){
     for(const lane of avenues)for(const side of [-1,1]){
       for(let d=start;d<start+CHUNK;d+=8){
         const {box}=frame(d+4,lane+side*6)
-        const length=8.15*(1-(lane+side*6+origin)*curve(d+4))
+        const length=8.15
         box(0,-.26,0,3,.34,length,stone)
         box(side*1.24,.08,0,.16,1.22,.18,iron)
         box(side*1.24,1.22,0,.17,.12,length,iron)
@@ -150,7 +160,7 @@ export function cityBlock(start,material,forest,origin=0){
   }else{
   for(const l of waterways)for(let d=start;d<start+CHUNK;d+=4){
     if(Math.abs(d+2-junction(d+2))<8)continue
-    const v=(z,x,y)=>roadPoint(d+z,bankAt(d+z,l)+x,y)
+    const v=(z,x,y)=>roadPoint(d+z,bankAt(d+z,l,origin)+x*canalWidth(d+z,l,origin)/11,y)
     b.face(v(0,-11,.052),v(0,11,.052),v(4,11,.052),v(4,-11,.052),[.018,.21,.26],4)
     for(const k of [-11,11])b.face(v(0,k,0),v(0,k,.69),v(4,k,.69),v(4,k,0),stone)
   }
@@ -374,9 +384,9 @@ export function cityBlock(start,material,forest,origin=0){
   for(const [i,[at]] of sights.entries()){
     if(origin!==sightIslands[i]||start!==at+80)continue
     const offset=sightOffsets[i]
-    const {box,ring,tree,arch}=frame(at+105,offset,i===0?0:heading(at+105)-Math.sign(offset)*(i===6?.04:.25))
+    const {box,ring,tree,arch}=frame(at+105,offset,i===0?0:-Math.sign(offset)*(i===6?.04:.25))
     if(i>=8){
-      monument(i,frame(at+105,offset,heading(at+105)-Math.sign(offset)*.32))
+      monument(i,frame(at+105,offset,-Math.sign(offset)*.32))
     }else if(i===0){
       // Candoglia marble, five portals, stepped nave and central lantern.
       for(let j=-2;j<=2;j++){
@@ -482,11 +492,13 @@ export function cityBlock(start,material,forest,origin=0){
   }
   const crossing=start+40
   if(junction(crossing)===crossing&&bridge(crossing,origin)){
-    const {box}=frame(crossing,spacing/2)
     for(const dir of [-1,1]){
-      box(0,-1,dir*6.4,spacing-2*coast-12,1.08,1.42,stone)
-      box(0,.96,dir*6.8,spacing-2*coast-12,.15,.16,iron)
-      for(let k=-30;k<=30;k++)box(k*4,.07,dir*6.8,.15,.98,.15,iron)
+      for(let l=576;l<824;l+=4){
+        const {box}=frame(crossing,l+2)
+        box(0,-1,dir*6.4,4.02,1.08,1.42,stone)
+        box(0,.96,dir*6.8,4.02,.15,.16,iron)
+        box(0,.07,dir*6.8,.15,.98,.15,iron)
+      }
     }
   }
   if(!origin&&start===cityLength-80){
@@ -495,6 +507,21 @@ export function cityBlock(start,material,forest,origin=0){
     box(0,5.3,0,10.65,.94,.39,iron)
     for(let k=0;k<24;k++)box((k-11.5)*.43,5.34+(k%2)*.43,-.21,.43,.43,.04,marble)
   }
+  // Towers repeat the same footprint through many floors. Project each
+  // centimetre of a footprint once, and discard the cache with this batch.
+  const tmp=new T.Vector3(),positions=new Map()
+  for(let i=0;i<b.pos.length;i+=3){
+    const key=Math.round(b.pos[i]*100)*2000000+Math.round(b.pos[i+2]*100)
+    const cached=positions.get(key)
+    if(cached!==undefined){
+      b.pos[i]=b.pos[cached];b.pos[i+2]=b.pos[cached+2]
+    }else{
+      world(-b.pos[i+2],b.pos[i],0,tmp)
+      b.pos[i]=tmp.x;b.pos[i+2]=tmp.z
+      positions.set(key,i)
+    }
+  }
+  for(const {point} of sites)world(-point.z,point.x,point.y-3,point)
   const packet=b.packet(),geo=new T.BufferGeometry()
   for(const k of ['position','normal','tone','uv'])geo.setAttribute(k,new T.BufferAttribute(packet[k],k==='uv'?2:3))
   geo.setIndex(new T.BufferAttribute(packet.index,1))
@@ -510,6 +537,31 @@ export function cityBlock(start,material,forest,origin=0){
 export function ocean(material){
   const b=new Batch(),p=(x,z)=>new T.Vector3(x,2.78,z)
   b.face(p(-6000,4000),p(6000,4000),p(6000,-28000),p(-6000,-28000),glass,4)
+  for(const island of islets){
+    const [x,z,w]=island
+    const point=(i,f,y)=>{
+      const [u,v]=rim(island,i)
+      return new T.Vector3(x+(u-x)*f,y,z+(v-z)*f)
+    }
+    for(let i=0;i<32;i++){
+      b.face(point(i,1,2.79),point(i+1,1,2.79),point(i+1,.9,3.7),point(i,.9,3.7),cream,7)
+      b.face(point(i,.9,3.7),point(i+1,.9,3.7),point(i+1,0,w*.085+5),point(i,0,w*.085+5),green)
+    }
+    if(w>200){
+      b.box(new T.Vector3(x,w*.085+12,z),5,18,5,0,chalk)
+      b.box(new T.Vector3(x,w*.085+21,z),6,2,6,0,brick)
+    }
+  }
+  for(const [x,z,w,h] of piers){
+    b.box(new T.Vector3(x,3,z),w,.72,h,0,stone)
+    if(h>w)for(let k=0;k<5;k++){
+      const mooring=z-h*.38+k*h*.18
+      b.box(new T.Vector3(x+34,3.08,mooring),52,.42,3,0,terracotta)
+      b.box(new T.Vector3(x+40,3.36,mooring+9),21,1.73,6,0,marble)
+      b.box(new T.Vector3(x+39,5,mooring+9),10,2,4,0,glass)
+      b.box(new T.Vector3(x+43,10,mooring+9),.21,15,.21,0,iron)
+    }
+  }
   const packet=b.packet(),geo=new T.BufferGeometry()
   for(const key of ['position','normal','tone','uv'])geo.setAttribute(key,new T.BufferAttribute(packet[key],key==='uv'?2:3))
   geo.setIndex(new T.BufferAttribute(packet.index,1))

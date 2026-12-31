@@ -1,12 +1,13 @@
+import {axes} from './lagoon.js'
 import {forecourt,bridge,spacing,sightIslands,islandAt,channel,avenue,avenueAt,junction,coast,shore,sights} from './city-route.js'
-import {curve,LENGTH,clamp} from './route.js'
+import {LENGTH,clamp} from './route.js'
 
 const {abs,sign,min,max,sin,cos,hypot}=Math
 
 // Resolve the incoming component only. Glancing blows slide along the wall
 // and reversing away from a post never causes a second impact.
 export function cityContact(s){
-  const a=avenueAt(s.l),j=junction(s.d),scale=1-s.l*curve(s.d)
+  const a=avenueAt(s.l),j=junction(s.d),frame=axes(s.d,s.l),scale=frame.along
   const c=cos(s.yaw),r=sin(s.yaw)
   const width=s.riding?.48:1.02,length=s.riding?1.13:2.14
   const halfX=width*abs(c)+length*abs(r),halfZ=width*abs(r)+length*abs(c)
@@ -25,7 +26,7 @@ export function cityContact(s){
   }
   // Oriented capsule against narrow fixtures, even when drifting sideways.
   function post(d,l,radius=.14){
-    const x=s.l-l,z=(s.d-d)*scale
+    const x=(s.l-l)*frame.b/scale,z=(s.d-d)*scale+x*frame.shear
     if(abs(x)>length+radius||abs(z)>length+radius)return
     const t=clamp(x*r+z*c,width-length,length-width)
     const u=x-r*t,v=z-c*t,n=hypot(u,v)

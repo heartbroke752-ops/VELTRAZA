@@ -399,7 +399,7 @@ export class Renderer {
   }
   updateCar(s,shutter=false){
     const {d,l,vel}=s
-    const a=heading(d)+(s.yaw||0)
+    const a=heading(d,l)+(s.yaw||0)
     this.car.position.copy(roadPoint(d,l,milan?.009:-.00117*l*l+.009))
     const along=Math.cos(s.yaw||0),across=Math.sin(s.yaw||0)
     this.car.rotation.set(Math.atan(grade(d)*along+bank(d)*across),-a,Math.atan(bank(d)*along-grade(d)*across),'YXZ')
@@ -469,7 +469,7 @@ export class Renderer {
         this.scene.add(car)
         cars.set(t,car)
       }
-      const a=heading(t.d)+(t.sign<0?Math.PI:0)+t.yaw
+      const a=heading(t.d,t.l)+(t.sign<0?Math.PI:0)+t.yaw
       roadPoint(t.d,t.l,milan?.009:-.00117*t.l*t.l+.009,car.position)
       car.rotation.set(Math.atan(grade(t.d))*t.sign,-a,Math.atan(bank(t.d))*t.sign,'YXZ')
       if(!car.data.lite){
@@ -506,7 +506,7 @@ export class Renderer {
     const driving=!riding&&(!!seated||this.camIndex===4&&!orbit&&!this.look.rear)
     cam.near=driving||firstPerson?.077:.222
     const g=grade(d)
-    const a=heading(d)
+    const a=heading(d,l)
     const speed=smooth(2,70,Math.abs(vel))
     const relAspect=clamp(1.57/aspect,1,2.4)
     if(cam.view?.enabled)cam.clearViewOffset()
@@ -520,7 +520,7 @@ export class Renderer {
     }else{
       const look=this.camIndex>=2
       const turn=s.camYaw??s.yaw??0,along=Math.cos(turn)
-      const lead=heading(d+(12+speed*8)*along)-a
+      const lead=heading(d+(12+speed*8)*along,l)-a
       const rot=a+turn*(milan?1:mix(look?.87:.42,1,smooth(.65,1.45,Math.abs(turn))))
       const z=(v.z+(look?0:(relAspect-1)*1.13+speed*.28))*(s.riding&&!look?.8:1)
       const y=v.y+(!look?(relAspect-1)*.52:0)

@@ -1,3 +1,5 @@
+import {axes,rates} from './lagoon.js'
+import {milan} from './city-route.js'
 import {lineup} from './motor.js'
 import {setup} from './chassis.js'
 import {impactRide} from './ride.js'
@@ -23,19 +25,21 @@ const hulls=mounts.map((cfg,i)=>{
 function proxy(s,isPlayer){
   const pos=roadPoint(s.d,s.l)
   const id=isPlayer?bodyOf(s):s.id
-  const angle=heading(s.d)+s.yaw+(!isPlayer&&s.sign<0?PI:0)
+  const angle=heading(s.d,s.l)+s.yaw+(!isPlayer&&s.sign<0?PI:0)
   const c=cos(angle),r=sin(angle),u=isPlayer?s.vel:s.speed,v=s.sideVel
   const mass=bodies[id].weight
   return {s,id,isPlayer,x:-pos.z,y:pos.x,c,r,im:1/mass,ii:1/(mass*mounts[id].inertia),
     vx:c*u-r*v,vy:r*u+c*v,omega:s.rot}
 }
 function move(a,x,y){
-  const s=a.s,theta=heading(s.d),cs=cos(theta),sn=sin(theta)
-  const d=(cs*x+sn*y)/max(.8,1-s.l*curve(s.d))
-  s.l+=-sn*x+cs*y
+  const s=a.s,theta=heading(s.d,s.l),cs=cos(theta),sn=sin(theta)
+  const forward=cs*x+sn*y,right=-sn*x+cs*y
+  const step=milan?rates(axes(s.d,s.l),forward,right):null
+  const d=step?step.d:forward/max(.8,1-s.l*curve(s.d))
+  s.l+=step?step.l:right
   const entrant=a.isPlayer||s.ride
   s.d=clamp(s.d+d,entrant?0:-96,entrant?LENGTH:LENGTH+42)
-  s.yaw+=theta-heading(s.d)
+  s.yaw+=theta-heading(s.d,s.l)
 }
 function faceContact(a,b){
   const shapeA=hulls[a.id].map(([x,y])=>[a.c*x-a.r*y,a.r*x+a.c*y])

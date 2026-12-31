@@ -1,3 +1,4 @@
+import {cityPoint,bearing} from './lagoon.js'
 import {milan,districts,cityLength} from './city-route.js'
 import {Vector3, MathUtils} from 'three'
 export const {clamp,lerp}=MathUtils
@@ -99,8 +100,7 @@ function buildPath(){
     A[i]=sampleSpline(nodes,d,gi)
     Y[i]=sampleSpline(elevation,d,hi)+1.55*Math.sin(.019*d+.16)+.8*Math.sin(.0083*d+.51)+.117*Math.sin(d*.047)
     if(milan){
-      // Keep the inside shoreline regular even at the tightest bend.
-      A[i]=.108*Math.sin(d*.00094)+.016*Math.sin(d*.0021)
+      A[i]=bearing(d)
       Y[i]=3
     }
     if(i>0){
@@ -119,8 +119,9 @@ function buildPath(){
 }
 buildPath()
 const get=(data,d)=>{const a=clamp(d+pad,1,size-3),i=Math.floor(a);return mix(data[i],data[i+1],a-i)}
-export const heading=d=>get(A,d), grade=d=>get(S,d), altitude=d=>get(Y,d), curve=d=>get(K,d), bank=d=>get(B,d)
+export const heading=(d,l=0)=>milan?bearing(d,l):get(A,d), grade=d=>get(S,d), altitude=d=>get(Y,d), curve=d=>milan?(bearing(d+1)-bearing(d-1))*.5:get(K,d), bank=d=>get(B,d)
 export function roadPoint(d,l=0,h=0,target=new Vector3()){
+  if(milan)return cityPoint(d,l,h,target)
   const a=heading(d)
   return target.set(get(X,d)+l*Math.cos(a),get(Y,d)+h+l*bank(d),get(Z,d)+l*Math.sin(a))
 }

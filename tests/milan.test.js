@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 globalThis.location={search:'?map=milan'}
+const {surveyAt,axes}=await import('../src/lagoon.js')
 const {sections,roadPoint,heading,tunnelShade,CHUNK,LENGTH}=await import('../src/route.js')
 const {cityBlock}=await import('../src/milan.js')
 const {newRoom,roomText,normalizeCode}=await import('../src/private-link.js')
@@ -28,13 +29,7 @@ test('Milan streams bounded blocks with clear traffic lanes across all six distr
     for(let i=0;i<a.length;i+=3){
       assert.ok(Number.isFinite(a[i]+a[i+1]+a[i+2]))
       if(a[i+1]<3.25||a[i+1]>7)continue
-      let d=start+40
-      for(let j=0;j<5;j++){
-        const p=roadPoint(d),t=heading(d)
-        d+=(a[i]-p.x)*Math.sin(t)-(a[i+2]-p.z)*Math.cos(t)
-      }
-      const p=roadPoint(d)
-      const l=(a[i]-p.x)*Math.cos(heading(d))+(a[i+2]-p.z)*Math.sin(heading(d))
+      const {d,l}=surveyAt(a[i],a[i+2])
       assert.ok(Math.abs(l-avenueAt(l))>4.48&&(Math.abs(l)>avenue||Math.abs(d-junction(d))>5.95),'Obstruction near '+d)
     }
     g.dispose()
@@ -86,11 +81,16 @@ test('continuous Milan map projects every avenue onto the correct route distance
 
 test('nine avenues and both shorelines span 30 square kilometres without folded bends',async()=>{
   const {shore,avenues,islands}=await import('../src/city-route.js')
-  const {curve}=await import('../src/route.js')
+
   const {project,nearest}=await import('../src/atlas.js')
   assert.equal(2*shore*islands.reduce((m,r)=>m+r.to-r.from,0),30e6)
   assert.equal(avenues.length,9)
-  for(let d=0;d<LENGTH;d++)assert.ok(Math.abs(curve(d)*(2800+shore))<.5)
+  for(const {from,to,x} of islands){
+    for(let d=from;d<to;d+=79)for(let l=x-shore;l<=x+shore;l+=19){
+      const point=roadPoint(d,l),back=surveyAt(point.x,point.z)
+      assert.ok(axes(d,l).b>0&&Math.abs(back.d-d)<.01&&Math.abs(back.l-l)<.01)
+    }
+  }
   for(let d=0;d<LENGTH-120;d+=173)for(const l of [-shore,shore])assert.ok(Math.abs(nearest(...project(d,l))-d)<4)
 })
 
@@ -166,4 +166,32 @@ test('Silverlake houses span the districts and coast traffic stays on land',asyn
     for(const t of s.traffic)assert.ok(t.d>=from&&t.d<to)
   }
   assert.equal(styles.size,18)
+})
+
+test('street coordinates preserve world speed on curves and on every lagoon crossing',async()=>{
+  const {rates}=await import('../src/lagoon.js')
+  const {islands,bridge,firstJunction,lastJunction,blockLength,avenues}=await import('../src/city-route.js')
+  function check(d,l){
+    const frame=axes(d,l),v=rates(frame,11,4),dt=.001
+    const p=roadPoint(d,l),q=roadPoint(d+v.d*dt,l+v.l*dt)
+    const dx=(q.x-p.x)/dt,dz=(q.z-p.z)/dt
+    assert.ok(Math.abs(Math.hypot(dx,dz)-Math.hypot(11,4))<.08)
+  }
+  for(const {x,from,to} of islands){
+    for(let d=from+34;d<to;d+=109)for(const a of avenues)check(d,x+a+2)
+    for(let j=firstJunction;j<=lastJunction;j+=blockLength)if(bridge(j,x)){
+      for(let l=630;l<775;l+=10)check(j,x+l)
+    }
+  }
+})
+
+test('scenic islets leave every bridge clear of land',async()=>{
+  const {islets}=await import('../src/lagoon.js')
+  const {islands,bridge,firstJunction,lastJunction,blockLength}=await import('../src/city-route.js')
+  for(const {x} of islands)for(let j=firstJunction;j<=lastJunction;j+=blockLength)if(bridge(j,x)){
+    for(let l=570;l<=830;l++){
+      const p=roadPoint(j,x+l)
+      for(const [a,b,w,h] of islets)assert.ok(Math.hypot((p.x-a)/w,(p.z-b)/h)>1.4,'islet near '+x+' / '+j)
+    }
+  }
 })

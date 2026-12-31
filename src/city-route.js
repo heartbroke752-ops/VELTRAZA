@@ -32,9 +32,17 @@ export const sightIslands=[0,0,0,0,0,0,0,0,1400,-1400,-2800,2800]
 export const sightOffsets=[-36,31,-43,30,-37,42,48,44,44,-39,30,-42]
 export const highlights=[0,8,9,10,11]
 // Shared by the 3D waterfront, collision checks and both maps.
-export const channel=(d,x=0)=>d>=0&&d<cityLength-80&&(Math.floor(d/80)+2*x/spacing+16)%8===3&&!sights.some(([at],id)=>x===sightIslands[id]&&Math.abs(Math.floor(d/80)*80+40-at-105)<210)
+// The old port, the grand canal and the fishing inlets have different rhythms.
+const cuts=[[7,17,19,21,31,37],[13,23,39,49,51,65],[5,17,31,43,55,67],[9,23,25,37,53],[27,33,35,47,61]]
+export const channel=(d,x=0)=>cuts[x/spacing+2].includes(Math.floor(d/80))&&
+  !sights.some(([at],id)=>x===sightIslands[id]&&Math.abs(Math.floor(d/80)*80+40-at-105)<185)
+export function parkLink(d,x){
+  return x===0&&(d>=560&&d<1680||d>=3200&&d<4480)||
+    x===-1400&&(d>=1360&&d<2080||d>=3680&&d<4080)
+}
 export const waterways=[-482,-167,169,328,490]
-export const bankAt=(d,l)=>l+10*Math.sin(d*.007+l)+5*Math.sin(d*.017+l*.1)
+export const bankAt=(d,l,x=0)=>l+16*Math.sin(d*.006+l+x*.02)+6*Math.sin(d*.016+l*.1+x)
+export const canalWidth=(d,l,x=0)=>10+5*Math.sin(d*.009+l+x)**2
 
 // Streets use the same distance and lateral coordinates as the driving
 // simulation. Keep all map, geometry and collision queries on this grid.
@@ -57,6 +65,7 @@ export function bridge(j,left){
   const right=left+spacing
   if(left< -2800||right>2800||j<firstJunction||j>lastJunction)return false
   const a=islandAt(left),b=islandAt(right)
+  if(left===-2800)return [840,1480,2280,2920,3560].includes(j)
   return j>=Math.max(a.from,b.from)+40&&j<Math.min(a.to,b.to)-40&&((j-firstJunction)/blockLength+left/spacing)%3===0
 }
 

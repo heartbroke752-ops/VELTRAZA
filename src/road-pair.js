@@ -1,3 +1,4 @@
+import {axes,rates} from './lagoon.js'
 import {milan,shore} from './city-route.js'
 import {clamp,curve,LENGTH} from './route.js'
 import {receiveReaction} from './contact.js'
@@ -83,10 +84,17 @@ const smoothFields=['speed','sideVel','rot','steer','pitch','roll','heave']
 function advance(p,dt){
   const dx=cos(p.yaw)*p.speed-sin(p.yaw)*p.sideVel
   const dy=sin(p.yaw)*p.speed+cos(p.yaw)*p.sideVel
+  if(milan){
+    const frame=axes(p.d,p.l),step=rates(frame,dx,dy)
+    p.d=clamp(p.d+step.d*dt,0,LENGTH)
+    p.l=clamp(p.l+step.l*dt,-2800-shore,2800+shore)
+    p.yaw=wrap(p.yaw+p.rot*dt+frame.heading-axes(p.d,p.l).heading)
+    return
+  }
   const k=curve(p.d)
   const deltaD=dx*dt/max(.75,1-k*p.l)
   p.d=clamp(p.d+deltaD,0,LENGTH)
-  const limit=milan?2800+shore:4.7
+  const limit=4.7
   p.l=clamp(p.l+dy*dt,-limit,limit)
   p.yaw=wrap(p.yaw+p.rot*dt-k*deltaD)
 }

@@ -1,23 +1,19 @@
+import {surveyAt,islets,rim,piers} from './lagoon.js'
 import {roadPoint,heading,LENGTH,sections,clamp} from './route.js'
-import {headland,islands,spacing,islandAt,avenueAt,bridge,sightIslands,highlights,sightOffsets,channel,waterways,bankAt,avenues,coast,shore,firstJunction,lastJunction,blockLength,sights} from './city-route.js'
+import {parkLink,headland,islands,spacing,islandAt,avenueAt,bridge,sightIslands,highlights,sightOffsets,channel,waterways,bankAt,avenues,coast,shore,firstJunction,lastJunction,blockLength,sights} from './city-route.js'
 import {clampMark} from './world-map.js'
 
 // Rotate the actual road survey into landscape orientation, without folding it.
-const angle=.22,c=Math.cos(angle),s=Math.sin(angle)
+const angle=-.07,c=Math.cos(angle),s=Math.sin(angle)
 export function project(d,l=0){
   const {x,z}=roadPoint(d,l)
   return [x*c-z*s,x*s+z*c]
 }
-const spine=Array.from({length:LENGTH/10+1},(_,i)=>project(i*10))
+export function unproject(x,y){
+  return surveyAt(x*c+y*s,y*c-x*s)
+}
 export function nearest(x,y){
-  let best=Infinity,at=0
-  for(let i=1;i<spine.length;i++){
-    const [a,b]=spine[i-1],dx=spine[i][0]-a,dy=spine[i][1]-b
-    const t=clamp(((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy),0,1)
-    const r=(a+t*dx-x)**2+(b+t*dy-y)**2
-    if(r<best){best=r;at=(i-1+t)*10}
-  }
-  return clampMark(Math.round(at))
+  return clampMark(Math.round(unproject(x,y).d))
 }
 export function atlasMarkup(menu,bookmark,event){
   const button=(id,label)=>'<button data-action="'+id+'">'+label+'</button>'
@@ -43,8 +39,8 @@ export function bindAtlas(menu,canvas){
     const base=Math.min(w/448,h/318)
     if(view.overview){
       const left=w<520?0:w<701?130:198
-      view.zoom=Math.min((w-left-35)/7900,(h-108)/7100)/base
-      view.center=project(LENGTH/2,0)
+      view.zoom=Math.min((w-left-35)/9470,(h-108)/7110)/base
+      view.center=[-450,-3030]
       view.center[0]-=left/(base*view.zoom*2)
       if(w<520)view.center[1]+=24/(base*view.zoom)
     }
@@ -61,22 +57,46 @@ export function bindAtlas(menu,canvas){
     ctx.translate(x,y);ctx.scale(k,k)
     ctx.fillStyle='#153c51'
     ctx.fillRect(-20000,-20000,40000,40000)
-    const mid=nearest(...view.center),range=Math.hypot(w,h)/k+300
+    ctx.save()
+    ctx.rotate(angle)
+    for(const island of islets){
+      ctx.beginPath()
+      for(let i=0;i<32;i++)ctx.lineTo(...rim(island,i))
+      ctx.closePath();ctx.fillStyle='#819954';ctx.fill()
+      ctx.strokeStyle='#d5bf80';ctx.lineWidth=10;ctx.stroke()
+    }
+    ctx.fillStyle='#a6977b'
+    for(const [x,z,w,h] of piers)ctx.fillRect(x-w/2,z-h/2,w,h)
+    ctx.restore()
+    const mid=nearest(...view.center),range=Math.hypot(w,h)*1.8/k+620
 
-    const step=k<.3?80:10
+    const step=k<.3?48:10
     const path=new Path2D(),main=new Path2D()
     function line(p,a,b,l){
       p.moveTo(...project(a,l))
       for(let d=a+step;d<b;d+=step)p.lineTo(...project(d,l))
       p.lineTo(...project(b,l))
     }
+    function transverse(p,d,l,r){
+      p.moveTo(...project(d,l))
+      const delta=Math.sign(r-l)*(k<.25?34:5)
+      for(let v=l+delta;(v-r)*delta<0;v+=delta)p.lineTo(...project(d,v))
+      p.lineTo(...project(d,r))
+    }
     for(const {x:origin,from,to} of islands){
+    for(let d=from;d<to;d+=80)if(parkLink(d,origin)){
+      ctx.beginPath()
+      for(let l=shore;l<=spacing-shore;l+=5)ctx.lineTo(...project(d,origin+l))
+      for(let l=spacing-shore;l>=shore;l-=5)ctx.lineTo(...project(d+80,origin+l))
+      ctx.fillStyle='#688259';ctx.fill()
+    }
     const lo=Math.max(from,Math.floor((mid-range)/20)*20),hi=Math.min(to,mid+range)
     if(hi<=lo)continue
     for(const dir of [-1,1]){
       const end=dir<0?from:to
       ctx.beginPath()
       for(let l=-shore;l<=shore;l+=25)ctx.lineTo(...project(end+dir*headland(l,origin,dir),origin+l))
+      for(let l=shore;l>=-shore;l-=25)ctx.lineTo(...project(end,origin+l))
       ctx.closePath()
       ctx.fillStyle='#648251';ctx.fill()
       ctx.strokeStyle='#c8ad78';ctx.lineWidth=14;ctx.stroke()
@@ -84,52 +104,62 @@ export function bindAtlas(menu,canvas){
     for(const l of avenues)line(l?path:main,lo,hi,l+origin)
     for(let j=firstJunction;j<=lastJunction;j+=blockLength){
       if(j<lo||j>hi)continue
-      path.moveTo(...project(j,origin-coast));path.lineTo(...project(j,origin+(bridge(j,origin)?spacing-coast:coast)))
+      transverse(path,j,origin-coast,origin+(bridge(j,origin)?spacing-coast:coast))
     }
     // Draw the beaches and open sea beneath the road network.
     for(const side of [-1,1]){
       for(const [edge,outer,color] of [[0,coast+7,k<.32?'#9e6955':'#263638'],[582,shore,'#a5926a'],[coast+7,582,'#566764']]){
         ctx.beginPath()
         for(let d=lo;d<hi;d+=20)ctx.lineTo(...project(d,origin+side*edge))
-        ctx.lineTo(...project(hi,origin+side*edge))
+        for(let l=edge;l<outer;l+=20)ctx.lineTo(...project(hi,origin+side*l))
         for(let d=hi;d>lo;d-=20)ctx.lineTo(...project(d,origin+side*outer))
-        ctx.lineTo(...project(lo,origin+side*outer));ctx.closePath();ctx.fillStyle=color;ctx.fill()
+        for(let l=outer;l>=edge;l-=20)ctx.lineTo(...project(lo,origin+side*l))
+        ctx.closePath();ctx.fillStyle=color;ctx.fill()
       }
     }
-    ctx.lineWidth=22;ctx.strokeStyle='#196780'
+    ctx.lineWidth=28;ctx.strokeStyle='#196780'
     for(const l of waterways){
       ctx.beginPath()
-      for(let d=lo;d<=hi;d+=10)ctx.lineTo(...project(d,origin+bankAt(d,l)))
+      for(let d=lo;d<=hi;d+=10)ctx.lineTo(...project(d,origin+bankAt(d,l,origin)))
       ctx.stroke()
     }
     ctx.fillStyle='#174b63'
     for(let d=Math.floor(lo/80)*80;d<hi;d+=80)if(channel(d,origin)){
       ctx.beginPath()
-      for(const [z,l] of [[0,-shore],[0,shore],[80,shore],[80,-shore]])ctx.lineTo(...project(d+z,origin+l))
+      for(let l=-shore;l<=shore;l+=25)ctx.lineTo(...project(d,origin+l))
+      for(let l=shore;l>=-shore;l-=25)ctx.lineTo(...project(d+80,origin+l))
       ctx.fill()
     }
-    // Stylised building footprints follow each block's tangent.
-    if(k>.32)for(let d=lo;d<hi;d+=20){
-      if(channel(d+10,origin))continue
-      if(Math.abs(d+10-firstJunction)%blockLength<=10||Math.abs(d+10-firstJunction)%blockLength>=blockLength-10)continue
-      ctx.save();ctx.translate(...project(d+10,origin));ctx.rotate(angle+heading(d+10))
-      for(const side of [-1,1])for(let i=0;i<7;i++){
-        if(i===4)continue
-        const v=(d/10+i*7+side*3+8)%11
-        ctx.fillStyle=i===2?'#315347':v<4?'#895e50':'#674c45'
-        ctx.fillRect(side*(12+i*19),-8,side*(13+v%5),16)
+    // Project every corner to follow the curved blocks even at street zoom.
+    const district=origin/spacing+2
+    const roof=['#ae7955','#935c49','#bb7758','#92685a','#af8065'][district]
+    function parcel(d,l,r,depth,color){
+      ctx.beginPath()
+      for(const [u,v] of [[-depth,l],[-depth,r],[depth,r],[depth,l]])
+        ctx.lineTo(...project(d+u,origin+v))
+      ctx.fillStyle=color;ctx.fill()
+    }
+    for(let d=lo;d+10<hi;d+=20){
+      if(channel(d+10,origin)||Math.abs(d+10-firstJunction)%blockLength<=10||Math.abs(d+10-firstJunction)%blockLength>=blockLength-10)continue
+      for(const side of [-1,1]){
+        if(k<.3){
+          if(d%80!==0)continue
+          for(const l of [38,125,224,287,379,444,535]){
+            const shade=((d/80+district+l)*7)%13
+            parcel(d+30,side*(l-21),side*(l+19),29,shade<2?'#59765a':shade<6?roof:'#825444')
+          }
+        }else{
+          for(const l of [14,42,65,109,210,265,382,423,540])
+            parcel(d+10,side*l,side*(l+17),8,roof)
+        }
       }
-      for(const side of [-1,1])for(const l of [216,276,378,436,538]){
-        ctx.fillStyle='#896556';ctx.fillRect(side*l,-8,side*16,16)
-      }
-      ctx.restore()
     }
     }
     function stroke(p,color,width){
       ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke(p)
     }
     ctx.lineJoin=ctx.lineCap='round'
-    const unit=Math.max(1,Math.min(1.55,1/k))
+    const unit=Math.max(1,Math.min(1.9,1/k))
     stroke(path,'#101619',11*unit);stroke(main,'#101619',14*unit)
     stroke(path,'#98a4aa',7*unit);stroke(main,'#e6ecea',10*unit)
     if(k>.6)stroke(main,'#84949a',.85)
@@ -149,7 +179,7 @@ export function bindAtlas(menu,canvas){
           const score=Math.abs(j-at)*1.1+Math.abs(j-flag)
           if(score<cost){pick=j;cost=score}
         }
-        move(pick);route.moveTo(...project(pick,lane));route.lineTo(...project(pick,next));lane=next
+        move(pick);transverse(route,pick,lane,next);lane=next
       }
       while(islandAt(lane)!==islandAt(target))cross(islandAt(lane).x+Math.sign(target-lane)*spacing,true)
       if(lane!==target)cross(target,false)
@@ -185,7 +215,7 @@ export function bindAtlas(menu,canvas){
     }
     const [a,b]=screen(state.d,state.l)
     dot(a,b,24,'#39e6d42e');dot(a,b,14,'#091719')
-    ctx.save();ctx.translate(a,b);ctx.rotate(angle+heading(state.d)+state.yaw)
+    ctx.save();ctx.translate(a,b);ctx.rotate(angle+heading(state.d,state.l)+state.yaw)
     ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(9,9);ctx.lineTo(0,5);ctx.lineTo(-9,9);ctx.closePath()
     ctx.fillStyle='#58f7df';ctx.fill();ctx.restore()
     label(a,b+33,'YOU','#64ffe8')
@@ -235,9 +265,7 @@ export function bindAtlas(menu,canvas){
     if(!moved&&!event){
       const pin=pins.find(({a,b,width})=>Math.hypot(e.clientX-a,e.clientY-b)<15||Math.abs(e.clientX-a)<width&&Math.abs(e.clientY-b+20)<10)
       if(pin){menu.act('site-'+pin.id);return}
-      const d=nearest((e.clientX-x)/k,(e.clientY-y)/k)
-      const [a,b]=screen(d,0),turn=heading(d)+angle
-      const l=((e.clientX-a)*Math.cos(turn)+(e.clientY-b)*Math.sin(turn))/k
+      const {d,l}=unproject((e.clientX-x)/k,(e.clientY-y)/k)
       const island=islandAt(l)
       if(Math.abs(l-island.x)>shore||d<island.from||d>=island.to)return
       menu.markLane=avenueAt(l)

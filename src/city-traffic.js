@@ -1,5 +1,6 @@
-import {islandAt,allLanes,avenue,avenues,blockLength,firstJunction,lastJunction} from './city-route.js'
-import {clamp,curve,heading,random,LENGTH} from './route.js'
+import {axes,directionAt} from './lagoon.js'
+import {islandAt,allLanes,avenue,blockLength,firstJunction,lastJunction} from './city-route.js'
+import {clamp,heading,random,LENGTH} from './route.js'
 
 const lanes=allLanes.flatMap(a=>a===avenue?[a+2]:a===-avenue?[a-2]:[a-2,a+2])
 const {abs,min,max,sin,cos,PI,sqrt}=Math
@@ -47,7 +48,7 @@ function locate(t){
     d=z-r+r*sin(a);l=x-r-r*cos(a)
   }
   t.d=mid+dir*d;t.l=dir*l
-  t.yaw=a;t.sign=dir
+  t.pathAngle=a;t.yaw=directionAt(t.d,t.l,a);t.sign=dir
 }
 function loopLimit(t,time){
   const q=t.q%half,dir=t.q<half?1:-1
@@ -118,7 +119,7 @@ function plan(s){
     const j=nextStop(t.d,t.sign)
     let speed=min(t.desired,t.loop!=null?loopLimit(t,s.time):j==null?Infinity:
       limitAt(j,s.time,false,(j-t.d)*t.sign-12,t.speed))
-    const c=cos(t.yaw)*t.sign,b=sin(t.yaw)*t.sign
+    const c=cos(t.pathAngle??t.yaw)*t.sign,b=sin(t.pathAngle??t.yaw)*t.sign
     for(const other of s.traffic){
       if(other===t)continue
       let gap
@@ -154,17 +155,19 @@ export function updateCity(s,dt,create){
     const travel=t.speed*dt
     t.travel+=travel
     if(!t.wrecked&&!t.delay){
-      const old=heading(t.d)+t.yaw+(t.sign<0?PI:0)
+      const old=heading(t.d,t.l)+t.yaw+(t.sign<0?PI:0)
       if(t.loop!=null){
-        const stretch=1-t.l*curve(t.d)
-        t.q=(t.q+travel/Math.hypot(cos(t.yaw)*stretch,sin(t.yaw)))%perimeter
+        const frame=axes(t.d,t.l)
+        const east=frame.a*cos(t.pathAngle)+frame.b*sin(t.pathAngle)
+        const scale=Math.hypot(east,cos(t.pathAngle)+frame.g*east)
+        t.q=(t.q+travel/scale)%perimeter
         locate(t)
       }else{
-        t.d+=travel*t.sign/(1-t.l*curve(t.d))
+        t.d+=travel*t.sign/axes(t.d,t.l).along
         if(t.d<islandAt(t.l).from+4||t.d>islandAt(t.l).to-4){t.active=false;continue}
         t.l+=(t.lane-t.l)*min(1,dt*2);t.yaw*=max(0,1-dt*3)
       }
-      const da=heading(t.d)+t.yaw+(t.sign<0?PI:0)-old
+      const da=heading(t.d,t.l)+t.yaw+(t.sign<0?PI:0)-old
       t.rot=dt?Math.atan2(sin(da),cos(da))/dt:0
       t.steer=Math.atan(t.rot*2.7/max(1,t.speed))
       t.sideVel=0

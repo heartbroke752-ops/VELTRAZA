@@ -1,3 +1,4 @@
+import {axes,rates} from './lagoon.js'
 import {milan} from './city-route.js'
 import {lineup} from './motor.js'
 import {resetRide,sampleRide} from './ride.js'
@@ -179,8 +180,8 @@ export function stepChassis(s,input,dt){
   const u=s.vel,v=s.sideVel,r=s.rot,speed=abs(u)
   const slope=grade(s.d)
   const incline=milan?0:bank(s.d)-.00234*s.l
-  const k=curve(s.d)
-  const rRoad=heading(s.d)
+  const frame=milan?axes(s.d,s.l):null
+  const rRoad=frame?frame.heading:heading(s.d)
   const cy=cos(s.yaw),sy=sin(s.yaw)
   const pitchGrade=(grade(s.d+2)-grade(s.d-2))*.25
   const vertical=clamp(1+speed*speed*pitchGrade/GRAVITY,.69,1.251)
@@ -316,11 +317,13 @@ export function stepChassis(s,input,dt){
   s.rot=nextR
   const forward=s.vel*c-s.sideVel*sn,right=s.vel*sn+s.sideVel*c
   s.lat=forward*sy+right*cy
-  const progress=(forward*cy-right*sy)/(1-s.l*k)
+  const along=forward*cy-right*sy
+  const velocity=frame?rates(frame,along,s.lat):null
+  const progress=velocity?velocity.d:along/(1-s.l*curve(s.d))
   s.d=clamp(s.d+progress*dt,0,LENGTH)
-  s.l+=s.lat*dt
+  s.l+=(velocity?velocity.l:s.lat)*dt
   if(s.d===0&&s.vel*cy<0)s.vel=0
-  s.yaw=wrap(s.yaw+.5*(r+s.rot)*dt-(heading(s.d)-rRoad))
+  s.yaw=wrap(s.yaw+.5*(r+s.rot)*dt-(heading(s.d,s.l)-rRoad))
   // Net acceleration loads the suspension. A parked car stays level.
   s.ax=damp(s.ax,clamp((forward-u)/dt,-17,13),13,dt)
   s.ay=damp(s.ay,clamp((right-v)/dt,-23,23),11,dt)

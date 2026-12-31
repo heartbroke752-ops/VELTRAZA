@@ -123,7 +123,7 @@ export class Drive {
     if(back)this.yaw=this.camYaw=Math.PI
     this.vel=speed
     this.rpm=clamp(this.setRatio(true),955,this.maxRPM)
-    this.prevHeading=heading(d)
+    this.prevHeading=heading(d,this.l)
     this.passing=null
     this.nextPlan=0
     this.cruiseLane=l
@@ -274,7 +274,7 @@ export class Drive {
     }
     this.peak=max(this.peak,this.kmh)
     this.legPeak=max(this.legPeak,this.kmh)
-    this.prevHeading=heading(this.d)
+    this.prevHeading=heading(this.d,this.l)
     if(!this.wrecked&&this.d>=min(LENGTH,(this.sector+1)*STAGE)){
       const split=this.timing-this.lastGate
       this.sectorTimes.push(split)
