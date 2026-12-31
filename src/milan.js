@@ -9,7 +9,7 @@ import {fountain,parkLink,headland,islandAt,cityLength,bridge,spacing,sightIslan
 
 // The block shares materials and textures across all visible streets.
 export function cityMaterial(uniforms){
-  return new T.ShaderMaterial({uniforms:{...uniforms,wallAtlas:{value:facades()}},side:T.DoubleSide,
+  return new T.ShaderMaterial({uniforms:{...uniforms,poolOrigin:{value:world(fountain.d,fountain.l)},wallAtlas:{value:facades()}},side:T.DoubleSide,
     vertexShader:`
     attribute vec3 tone;
     varying vec3 P,N,C;
@@ -27,6 +27,7 @@ export function cityMaterial(uniforms){
     }`,
     fragmentShader:common+`
     uniform sampler2D wallAtlas,schist;
+    uniform vec3 poolOrigin;
     varying vec3 P,N,C;
     varying vec2 detail;
     void main(){
@@ -66,10 +67,38 @@ export function cityMaterial(uniforms){
         c*=.81+.18*sin(y*3.3);
         if(fract(x*.68)<.05||abs(y-2.14)<.044)c=vec3(.06,.05,.044);
         if(y>2.2)glow=.12+dusk*.43;
+      }else if(kind>11.5){
+        float leaf=hash21(floor(P.xz*19.+P.y*14.));
+        c*=.72+.52*leaf+.17*sin(P.z*9.+P.x*6.);
       }else if(kind>9.5){
-        float wave=sin(6.*P.x+clock*2.)+sin(8.*P.z+clock*3.+y*11.);
-        c*=1.+.19*wave;
-        c+=vec3(.22,.34,.39)*smoothstep(1.,1.9,wave);
+        vec2 q=P.xz-poolOrigin.xz;
+        vec3 eye=safeNorm(cameraPosition-P);
+        float foam=0.;
+        if(kind<10.5){
+          // Fold the twelve impacts into a single sector. Each landing
+          // emits circular wave fronts that decay across the basin.
+          float a=mod(atan(q.y,q.x)+.2617994,.5235988)-.2617994;
+          vec2 sector=length(q)*vec2(cos(a),sin(a));
+          float r=min(distance(sector,vec2(2.35,0.)),distance(sector,vec2(3.85,0.)));
+          float rings=sin(26.*r-6.5*clock)*exp(-1.35*r);
+          float wave=sin(q.x*8.+clock*1.8+sin(q.y*5.))+cos(q.y*11.-clock*2.);
+          n=normalize(vec3(.064*wave+.16*rings,1.,.08*cos(q.x*5.+q.y*9.-clock*2.2)+.13*rings));
+          foam=(1.-smoothstep(.04,.44+.07*wave,r))*(.6+.4*hash21(floor(q*41.+clock*13.)));
+          c=vec3(.026,.265,.278)+vec3(.012,.042,.052)*(wave+.8*rings);
+        }else{
+          float streak=sin(detail.y*68.-clock*21.+sin(P.y*9.));
+          n=normalize(n+.13*vec3(streak,sin(42.*detail.y-17.*clock),-streak));
+          c=mix(vec3(.11,.32,.37),vec3(.64,.86,.87),.51+.28*streak);
+          foam=smoothstep(.79,1.,fract(detail.y))*.54;
+        }
+        vec3 ray=reflect(-eye,n);
+        float fresnel=.045+.88*pow(1.-sat(dot(n,eye)),5.);
+        vec3 reflected=mix(vec3(.075,.15,.12),fogTint(ray),smoothstep(-.11,.2,ray.y));
+        float spec=pow(sat(dot(ray,sun)),120.);
+        vec3 water=mix(c*(bounce+keyLight*.52),reflected,fresnel);
+        water=mix(water,vec3(.86,.96,.98),foam)+keyLight*spec*1.8;
+        gl_FragColor=vec4(aerial(water,P),1.);
+        return;
       }else if(kind>8.5){
         vec2 uv=vec2(.83*P.x+.39*P.z+.52*P.y,P.z-.37*P.x+.81*P.y);
         vec4 coarse=texture2D(schist,uv*.19),fine=texture2D(schist,uv*1.24);
@@ -96,7 +125,6 @@ export function cityMaterial(uniforms){
       vec3 lit=c*(ambientLight(n,P)+keyLight*max(0.,dot(n,sun))*sh);
       lit*=.92+.1*noise;
       lit*=mix(.64,1.,smoothstep(0.,2.8,y));
-      if(kind>9.5)lit+=.39*c;
       lit+=glow*vec3(1.,.65,.27);
       gl_FragColor=vec4(aerial(lit,P),1.);
     }`})
@@ -167,7 +195,18 @@ export function cityBlock(start,material,forest,origin=0){
   const crossing=start+40
   const {streets,homes,junctions,rocks,rails}=quarter(start,origin)
   const upland=origin===-2800&&start>=3680
-  for(const p of quarter(start,origin).trees)frame(p.d,p.l-origin).tree(0,0,0,p.k)
+  for(const p of quarter(start,origin).trees){
+    const {tree,ring}=frame(p.d,p.l-origin)
+    tree(0,0,0,p.k)
+    if(p.bed){
+      ring(0,-.07,0,1.55,.17,1.49,stone,8)
+      ring(0,.10,0,1.49,.04,0,green,8,12)
+      for(const side of [-1,1]){
+        ring(0,.1,side*.8,.57,.48,.43,[.066,.245,.052],6,12)
+        ring(0,.58,side*.8,.43,.19,0,[.14,.34,.067],6,12)
+      }
+    }
+  }
   // Fractured rock spurs use the same schist texture as Silverlake.
   for(const {d,l,r,h} of rocks){
     const tint=.135+rng()*.14
@@ -422,10 +461,24 @@ function addFountain(b){
   for(let i=0;i<12;i++){
     const a=i*Math.PI/6
     for(const [r,end,h,lift,y] of [[5.85,2.35,1,2.45,1],[1.32,2.32,5.16,.32,3.47],[2.72,3.85,3.47,.35,1]]){
-      const jet=(t,w)=>point(a,r+(end-r)*t,h+(y-h)*t*t+lift*4*t*(1-t),w)
-      for(let j=0;j<10;j++){
-        const t=j/10,u=(j+1)/10
-        b.face(jet(t,-.084),jet(t,.084),jet(u,.084),jet(u,-.084),spray,10)
+      // Parabolic jet with a cross section perpendicular to its tangent.
+      // The water narrows as it accelerates on its descent.
+      const jet=(t,k)=>{
+        const dr=end-r,dy=2*(y-h)*t+lift*4*(1-2*t)
+        const speed=Math.hypot(dr,dy),width=(h===1?.069:.09)*(1-.31*t)
+        const across=width*Math.sin(k),rise=width*Math.cos(k)/speed
+        return point(a,r+dr*t-dy*rise,h+(y-h)*t*t+lift*4*t*(1-t)+dr*rise,across)
+      }
+      const steps=h===1?16:10
+      for(let j=0;j<=steps;j++){
+        const t=j/steps
+        for(let k=0;k<5;k++){
+          const idx=b.vertex(jet(t,k*tau/5),11,t,spray)
+          if(j){
+            const next=k===4?idx-4:idx+1
+            b.quad(idx-5,next-5,next,idx)
+          }
+        }
       }
     }
   }

@@ -427,3 +427,22 @@ test('Each distant building has its own matching facade tile and bounded geometr
     assert.ok(g.boundingBox.min.y<.04&&g.boundingBox.max.y>.8)
   }
 })
+
+test('street gardens keep clear of roads and the animated fountain fits the block budget',async()=>{
+  const {quarter}=await import('../src/quarters.js')
+  for(const x of [-1400,0,1400]){
+    let beds=0
+    for(let d=0;d<5760;d+=80)for(const p of quarter(d,x).trees){
+      if(!p.bed)continue
+      assert.ok(p.k>0 && nearestStreet(p.d,p.l).distance>=8.2)
+      beds++
+    }
+    assert.ok(beds>0)
+  }
+  const {geometry}=cityBlock(2640)
+  const uv=geometry.attributes.uv
+  const phases=new Set()
+  for(let i=0;i<uv.count;i++)if(uv.getX(i)===11)phases.add(uv.getY(i))
+  assert.ok(phases.size>=16)
+  assert.ok(geometry.index.count/3<12000)
+})

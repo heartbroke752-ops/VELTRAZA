@@ -384,6 +384,30 @@ function foothills(){
     }
   }
 }
+// Infill is independent of the layout seed so it cannot move houses or
+// change the mountain forest. Leave sight lines at junctions and monuments.
+function cityGardens(){
+  for(const e of roads){
+    if(e.kind==='bridge'||e.x===-2800)continue
+    const spacing=e.kind==='main'?13:24
+    for(let t=24;t<e.length-22;t+=spacing)for(const side of [-1,1]){
+      const {d,l}=along(e,t,side*(e.w+3.9))
+      if(abs(l-e.x)>590||reserve(d,l,e.x,1)||hypot(d-fountain.d,l-fountain.l)<34)continue
+      if(nearestStreet(d,l).distance<8.2)continue
+      let clear=true
+      nearbyLots(d,l,p=>{if(hypot(d-p.d,l-p.l)<11)clear=false})
+      const start=Math.floor(d/80)*80
+      for(const z of [start-80,start,start+80]){
+        if(quarter(z,e.x).trees.some(p=>hypot(d-p.d,l-p.l)<10))clear=false
+      }
+      if(clear)quarter(start,e.x).trees.push({d,l,k:1.8+.35*Math.sin(t+e.id),bed:true})
+    }
+  }
+  // Rear semicircle of the piazza, surveyed around the projection shear.
+  for(const [d,l] of [[2708,16.7],[2716,24],[2721,31],[2723,36.7],[2721,40],[2715,40],[2707,37.4],[2698,32],[2689,25]]){
+    quarter(Math.floor(d/80)*80,0).trees.push({d,l,k:2.05+.27*Math.sin(d),bed:true})
+  }
+}
 if(milan){
   build();reserveForest();foothills()
   for(const list of [lots,...parcels.values(),...Array.from(blocks.values()).flatMap(q=>[q.homes,q.trees])]){
@@ -392,6 +416,7 @@ if(milan){
       if(hypot(p.d-fountain.d,p.l-fountain.l)<24)list.splice(i,1)
     }
   }
+  cityGardens()
 }
 
 export function itinerary(start,end){
