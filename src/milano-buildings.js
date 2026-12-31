@@ -6,7 +6,9 @@ import {common} from './light.js'
 // Mint GLBs reduced with meshoptimizer. Each file contains little-endian
 // vertex/index counts, normalized ushort XYZUV, ushort indices and WebP.
 export const models=['italian-apartment-building','italian-renaissance-palazzo',
-  'italianate-house','mediterranean-villa','glass-office-building','italian-stone-farmhouse']
+  'italianate-house','mediterranean-villa','glass-office-building','italian-stone-farmhouse',
+  'parisian-apartment-building','art-deco-apartment-building','modern-minimalist-villa',
+  'european-house','modern-townhouse','brick-apartment-building']
 
 async function load(name,u){
   const response=await fetch('./models/'+name+'.bin')
@@ -21,35 +23,77 @@ async function load(name,u){
   geometry.setIndex(new T.BufferAttribute(new Uint16Array(data,4+n*10,count),1))
   geometry.setAttribute('position',new T.Float32BufferAttribute(p,3))
   geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  const image=await createImageBitmap(new Blob([data.slice(4+n*10+count*2)],{type:'image/webp'}))
+  return new T.InstancedMesh(geometry,await surface(data.slice(4+n*10+count*2),u,false),192)
+}
+
+// Skyline meshes are reduced copies of the same lots. Each vertex has a
+// normalized XYZ byte triplet and a side index into the five-view atlas.
+export function unpackSkyline(data){
+  const bytes=new Uint8Array(data),view=new DataView(data)
+  let offset=0
+  const shapes=models.map((_,id)=>{
+    const count=view.getUint16(offset,true),p=[],uv=[]
+    offset+=2
+    for(let i=0;i<count;i++,offset+=4){
+      const x=bytes[offset]/255,y=bytes[offset+1]/255,z=bytes[offset+2]/255,f=bytes[offset+3]
+      p.push(x-.5,y,z-.5)
+      const col=id%2*5+f,row=Math.floor(id/2)
+      uv.push((col+(3.5+137*(f<2?z:x))/144)/10,(row+(3.5+137*(f===4?z:y))/144)/6)
+    }
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(p,3))
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    return g
+  })
+  return {shapes,atlas:data.slice(offset)}
+}
+
+async function surface(data,u,distant){
+  const image=await createImageBitmap(new Blob([data],{type:'image/webp'}))
   const texture=new T.Texture(image)
   texture.flipY=false;texture.anisotropy=4;texture.needsUpdate=true
-  const material=new T.ShaderMaterial({uniforms:{...u,facade:{value:texture}},side:T.DoubleSide,
+  return new T.ShaderMaterial({uniforms:{...u,facade:{value:texture}},side:T.DoubleSide,
     vertexShader:`
-      varying vec3 P; varying vec2 tex;
+      varying vec3 P; varying vec2 tex; varying vec3 anchor;
       void main(){
+        anchor=instanceMatrix[3].xyz;
         P=(instanceMatrix*vec4(position,1.)).xyz;tex=uv;
         gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
       }`,
     fragmentShader:common+`
       uniform sampler2D facade;
-      varying vec3 P; varying vec2 tex;
+      varying vec3 P; varying vec2 tex; varying vec3 anchor;
       void main(){
         vec3 n=normalize(cross(dFdx(P),dFdy(P)));
         vec3 albedo=texture2D(facade,tex).rgb;
+        // Complementary coverage avoids transparent sorting and hard swaps.
+        float blend=smoothstep(72.,102.,distance(anchor,playerPos));
+        float threshold=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+        if(${distant?'threshold>=blend':'threshold<blend'})discard;
+        float tint=hash21(floor(anchor.xz))-.5;
+        albedo*=vec3(1.+.18*tint,1.+.06*tint,1.-.15*tint);
         vec3 color=albedo*albedo*(ambientLight(n,P)+keyLight*max(0.,dot(n,sun))*surfaceLight(P,n));
         gl_FragColor=vec4(aerial(color,P),1.);
       }`})
-  return new T.InstancedMesh(geometry,material,192)
+}
+
+async function skyline(u){
+  const response=await fetch('./models/skyline.bin')
+  if(!response.ok)throw Error('Skyline unavailable')
+  const {shapes,atlas}=unpackSkyline(await response.arrayBuffer())
+  const material=await surface(atlas,u,true)
+  return shapes.map(g=>new T.InstancedMesh(g,material,1024))
 }
 
 export async function buildings(u,city){
   const root=new T.Group()
-  const near=await Promise.all(models.map(name=>load(name,u).catch(()=>null)))
-  // Only submit detailed buildings within a short drive of the camera.
-  const box=new T.BoxGeometry().translate(0,.5,0)
-  const far=new T.InstancedMesh(box,city,4096)
-  const batches=[...near.filter(Boolean),far]
+  const [near,far]=await Promise.all([
+    Promise.all(models.map(name=>load(name,u).catch(()=>null))),
+    skyline(u).catch(()=>null)
+  ])
+  // Retain emergency geometry only for a failed download.
+  const fallback=new T.InstancedMesh(new T.BoxGeometry().translate(0,.5,0),city,4096)
+  const batches=[...near.filter(Boolean),...(far||[]),fallback]
   for(const m of batches){
     m.frustumCulled=false;m.count=0;m.instanceMatrix.setUsage(T.DynamicDrawUsage)
     root.add(m)
@@ -79,9 +123,14 @@ export async function buildings(u,city){
       }
       const dist=car.distanceToSquared(p.center)
       if(dist>900*900)continue
-      const detail=near[model]
-      const m=dist<90*90&&detail&&detail.count<192?detail:far
-      if(m.count<m.instanceMatrix.count)m.setMatrixAt(m.count++,p.matrix)
+      const detail=near[model],proxy=far?.[model]
+      // Pad both sides by more than the four-metre instance refresh step.
+      if(dist<108*108&&detail&&detail.count<detail.instanceMatrix.count)
+        detail.setMatrixAt(detail.count++,p.matrix)
+      if(dist>66*66&&proxy&&proxy.count<proxy.instanceMatrix.count)
+        proxy.setMatrixAt(proxy.count++,p.matrix)
+      if((!detail&&dist<104*104||!proxy&&dist>70*70)&&fallback.count<4096)
+        fallback.setMatrixAt(fallback.count++,p.matrix)
     }
     for(const m of batches){m.visible=!!m.count;m.instanceMatrix.needsUpdate=true}
   }

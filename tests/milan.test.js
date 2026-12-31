@@ -174,7 +174,7 @@ test('Mint buildings span the districts and coast traffic stays on land',async()
     assert.ok(s.traffic.length>0)
     for(const t of s.traffic)assert.ok(t.d>=from&&t.d<to)
   }
-  assert.equal(styles.size,6)
+  assert.equal(styles.size,12)
 })
 
 test('street coordinates preserve world speed on curves and on every lagoon crossing',async()=>{
@@ -405,5 +405,25 @@ test('Every shared neighbourhood mesh fits its streaming budget and includes a t
     for(let i=0;i<count;i++)assert.ok(data.readUInt16LE(offset+i*2)<n)
     assert.equal(data.toString('ascii',offset+count*2+8,offset+count*2+12),'WEBP')
   }
-  assert.ok(total<1350000)
+  assert.ok(total<2400000)
+})
+
+test('Each distant building has its own matching facade tile and bounded geometry',async()=>{
+  const {readFile}=await import('node:fs/promises')
+  const {models,unpackSkyline}=await import('../src/milano-buildings.js')
+  const data=await readFile(new URL('../public/models/skyline.bin',import.meta.url))
+  assert.ok(data.length<160000)
+  const {shapes,atlas}=unpackSkyline(data.buffer.slice(data.byteOffset,data.byteOffset+data.length))
+  assert.equal(shapes.length,models.length)
+  assert.equal(Buffer.from(atlas).toString('ascii',8,12),'WEBP')
+  for(const [i,g] of shapes.entries()){
+    const {position,uv}=g.attributes
+    assert.ok(position.count>0&&position.count<=420)
+    for(let j=0;j<uv.count;j++){
+      assert.equal(Math.floor(uv.getX(j)*2),i%2)
+      assert.equal(Math.floor(uv.getY(j)*6),Math.floor(i/2))
+    }
+    g.computeBoundingBox()
+    assert.ok(g.boundingBox.min.y<.04&&g.boundingBox.max.y>.8)
+  }
 })

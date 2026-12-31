@@ -233,9 +233,10 @@ export function cityBlock(start,material,forest,origin=0){
     const {d,l,n,angle,width}=p
     const {tree}=frame(d,l-origin,angle)
     if(p.style<.09){tree(0,0,0,1.18+rng()*.6);continue}
-    const model=outskirts(d,l)>.35?([5,2,3])[n%3]:
-      zone===3&&n%3===0?4:p.court?n%2:[0,1,2,3,0,1,5][n%7]
-    const h=width*[1.24,1.08,.79,.87,1.97,.94][model]
+    const styles=outskirts(d,l)>.35?[5,2,3,9,8]:zone===3?[4,7,8,10,4,11]:
+      p.court?[0,1,6,7,11]:[0,1,2,3,6,7,8,9,10,11,5,0]
+    const model=styles[n%styles.length]
+    const h=width*[1.24,1.08,.79,.87,1.97,.94,1.34,1.55,.75,.92,1.12,1.36][model]
     plots.push({...p,model,h})
   }
   if(!origin){
