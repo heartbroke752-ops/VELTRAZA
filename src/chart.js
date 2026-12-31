@@ -94,17 +94,33 @@ export class Chart{
     if(milan){
       c.save()
       c.rotate(-a);c.scale(scale,scale);c.translate(-pos.x,-pos.z)
-      c.beginPath()
-      for(const e of roads){
-        if(Math.abs(e.a.d-d)>1000||Math.abs(world(e.a.d,e.a.l).x-pos.x)>1800)continue
-        const count=Math.ceil(e.length/9)
-        for(let i=0;i<=count;i++){
-          const q=along(e,i*e.length/count),p=world(q.d,q.l)
-          if(i)c.lineTo(p.x,p.z)
-          else c.moveTo(p.x,p.z)
+      // Project static streets once. Reuse only tiles touching the minimap.
+      if(!this.tiles){
+        this.tiles=new Map()
+        for(const e of roads){
+          const count=Math.ceil(e.length/9)
+          let prev,last
+          for(let i=0;i<=count;i++){
+            const q=along(e,i*e.length/count),p=world(q.d,q.l)
+            if(prev){
+              const key=Math.floor(p.x/256)*1000+Math.floor(p.z/256)
+              if(!this.tiles.has(key))this.tiles.set(key,new Path2D())
+              const path=this.tiles.get(key)
+              if(path!==last)path.moveTo(prev.x,prev.z)
+              path.lineTo(p.x,p.z)
+              last=path
+            }
+            prev=p
+          }
         }
       }
-      c.strokeStyle='#e5ecf6d9';c.lineWidth=3.2/scale;c.stroke()
+      c.strokeStyle='#e5ecf6d9';c.lineWidth=3.2/scale
+      const r=225/scale+48
+      for(let x=Math.floor((pos.x-r)/256);x<=(pos.x+r)/256;x++)
+        for(let z=Math.floor((pos.z-r)/256);z<=(pos.z+r)/256;z++){
+          const path=this.tiles.get(x*1000+z)
+          if(path)c.stroke(path)
+        }
       c.fillStyle='#ffd085'
       for(const [id,[at]] of sights.entries())if(Math.abs(at-d)<840){
         const p=world(at+105,sightIslands[id]+sightOffsets[id])

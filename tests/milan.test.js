@@ -80,7 +80,7 @@ test('continuous Milan map projects every avenue onto the correct route distance
   }
 })
 
-test('Irregular neighbourhoods and both shorelines span 30 square kilometres without folded bends',async()=>{
+test('Irregular neighbourhoods and both shorelines span 26 square kilometres without folded bends',async()=>{
   const {shore,islands}=await import('../src/city-route.js')
 
   const {project,nearest}=await import('../src/atlas.js')
@@ -92,7 +92,7 @@ test('Irregular neighbourhoods and both shorelines span 30 square kilometres wit
     const east=x+(parkLink(d,x)?spacing-shore:shore)
     area+=8*(roadPoint(d,east).x-roadPoint(d,x-shore).x)
   }
-  assert.ok(Math.abs(area-30e6)<.25e6)
+  assert.ok(Math.abs(area-26e6)<.25e6)
   assert.ok(roads.length>1200)
   for(const {from,to,x} of islands){
     for(let d=from;d<to;d+=79)for(let l=x-shore;l<=x+shore;l+=19){
@@ -194,15 +194,11 @@ test('street coordinates preserve world speed on curves and on every lagoon cros
   }
 })
 
-test('scenic islets leave every bridge clear of land',async()=>{
-  const {islets}=await import('../src/lagoon.js')
-  const {islands,bridge,firstJunction,lastJunction,blockLength}=await import('../src/city-route.js')
-  for(const {x} of islands)for(let j=firstJunction;j<=lastJunction;j+=blockLength)if(bridge(j,x)){
-    for(let l=570;l<=830;l++){
-      const p=roadPoint(j,x+l)
-      for(const [a,b,w,h] of islets)assert.ok(Math.hypot((p.x-a)/w,(p.z-b)/h)>1.4,'islet near '+x+' / '+j)
-    }
-  }
+test("Fontana Centrale has a clear plaza and a boulevard arrival",async()=>{
+  const {fountain:f}=await import("../src/city-route.js")
+  assert.ok(nearestStreet(f.d,f.l).distance>17)
+  assert.ok(nearestStreet(f.arrival,0).distance<.01)
+  assert.ok(lots.every(p=>Math.hypot(p.d-f.d,p.l-f.l)>=24))
 })
 
 test('Every neighbourhood connects to the start and houses clear the actual roads',()=>{
@@ -287,20 +283,18 @@ test('The upper forest has rock cuts and continuous roadside protection clear of
 
 test('Drive to Monte Verde from the cathedral over an unobstructed connected route',async()=>{
   const {cityContact}=await import('../src/city-contact.js')
-  const {outskirts}=await import('../src/quarters.js')
+  const {outskirts,traceLeg}=await import('../src/quarters.js')
   assert.equal(outskirts(0,0),0)
   assert.ok(outskirts(3400,-2800)>.5)
   const route=itinerary({d:0,l:0},{d:4280,l:-2800})
   assert.ok(route.some(n=>n.links?.some(e=>e.kind==='bridge')))
   for(let i=1;i<route.length;i++){
     const a=route[i-1],b=route[i],dz=b.d-a.d,dx=b.l-a.l
-    const count=Math.ceil(Math.hypot(dz,dx))
-    for(let j=0;j<count;j++){
-      const d=a.d+dz*j/count,l=a.l+dx*j/count
+    traceLeg(a,b,route[i+1],1,(d,l)=>{
       const s={d,l,yaw:Math.atan2(dx,dz),vel:0,rot:0,sideVel:0}
       cityContact(s)
       assert.ok(Math.hypot(s.d-d,s.l-l)<.05,'Obstruction at '+d+', '+l)
-    }
+    })
   }
 })
 

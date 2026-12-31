@@ -103,17 +103,6 @@ export function directionAt(d,l,yaw){
   return atan2(b*sin(yaw),along*along*cos(yaw)+b*shear*sin(yaw))
 }
 
-// Uninhabited skerries and the two arms of the southern marina.
-// Coordinates here are world metres, independent of the road graph.
-export const islets=[
-  [-3715,-5977,620,300],[-2400,-6400,480,230],[-4762,-5709,230,180],[-4000,-1500,180,150],
-  [-3000,-700,90,80],[-3600,-2600,130,110],[-1000,-6600,300,120],[400,-6900,260,110],
-  [1400,-6800,200,100],[5430,-346,230,200],[5300,-5600,300,220],[3677,-115,200,150],[-2100,-200,120,90]
-]
-export function rim([x,z,w,h],i){
-  const a=i*Math.PI/16,r=1+.19*sin(a*3+x)+.12*cos(5*a+z)+.055*sin(a*9)
-  return [x+w*r*cos(a),z+h*r*sin(a)]
-}
 export const piers=[
   [-360,220,32,444],[-145,284,32,385],[60,243,26,458],
   [249,212,28,380],[423,153,28,354],[-80,510,710,19]

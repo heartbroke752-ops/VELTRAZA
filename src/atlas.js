@@ -1,7 +1,7 @@
-import {contourStation,surveyAt,islets,rim,piers} from './lagoon.js'
+import {contourStation,surveyAt,piers} from './lagoon.js'
 import {roadPoint,heading,LENGTH,sections,clamp} from './route.js'
-import {parkLink,headland,islands,spacing,islandAt,sightIslands,highlights,sightOffsets,shore,sights} from './city-route.js'
-import {roads,nodes,lots,quarter,itinerary,nearestStreet,traceStreet} from './quarters.js'
+import {fountain,parkLink,headland,islands,spacing,islandAt,sightIslands,highlights,sightOffsets,shore,sights} from './city-route.js'
+import {roads,nodes,lots,quarter,itinerary,nearestStreet,traceStreet,traceLeg} from './quarters.js'
 import {clampMark} from './world-map.js'
 
 // Rotate the actual road survey into landscape orientation, without folding it.
@@ -22,7 +22,7 @@ export function atlasMarkup(menu,bookmark,event){
   return '<canvas id="routeMap" aria-label="Milan street map"></canvas>'+
     '<header><b>LAGUNA</b><span>'+islandAt(menu.app.state.l).name+'</span></header>'+
     '<aside>'+(!event?'<details><summary>Locations</summary><nav>'+button('beach','Lido beach')+button('lookouts','Scenic starts')+sections.map((v,i)=>button('sector-'+i,v.name)).join('')+(bookmark?button('bookmark','Saved drive'):'')+'</nav></details>':'')+button('back','Close ×')+'</aside>'+
-    '<div class="monuments"><strong>LANDMARKS</strong>'+highlights.map((id,n)=>'<button data-action="site-'+id+'" '+(event?'disabled':'')+'><i>0'+(n+1)+'</i>'+sights[id][1]+'</button>').join('')+(!event?'<button id="ridge"><i>△</i>Monte Verde</button>':'')+'</div>'+
+    '<div class="monuments"><strong>LANDMARKS</strong>'+highlights.map((id,n)=>'<button data-action="site-'+id+'" '+(event?'disabled':'')+'><i>0'+(n+1)+'</i>'+sights[id][1]+'</button>').join('')+(!event?'<button id="fountain"><i>◉</i>Fontana Centrale</button><button id="ridge"><i>△</i>Monte Verde</button>':'')+'</div>'+
     '<section><button id="overview" aria-label="Entire city">▦</button><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="homeMap" aria-label="Center on car">◎</button></section>'+
     '<footer><span id="mapStatus"></span>'+(flag?button('mapGo','Drive there')+button('mapJump','Jump there')+button('mapClear','Clear'):'')+'</footer>'
 }
@@ -60,12 +60,6 @@ export function bindAtlas(menu,canvas){
     ctx.fillRect(-20000,-20000,40000,40000)
     ctx.save()
     ctx.rotate(angle)
-    for(const island of islets){
-      ctx.beginPath()
-      for(let i=0;i<32;i++)ctx.lineTo(...rim(island,i))
-      ctx.closePath();ctx.fillStyle='#365b4c';ctx.fill()
-      ctx.strokeStyle='#72917f';ctx.lineWidth=10;ctx.stroke()
-    }
     ctx.fillStyle='#a6977b'
     for(const [x,z,w,h] of piers)ctx.fillRect(x-w/2,z-h/2,w,h)
     ctx.restore()
@@ -76,7 +70,7 @@ export function bindAtlas(menu,canvas){
       ctx.beginPath()
       for(let l=shore;l<=spacing-shore;l+=5)ctx.lineTo(...project(d,origin+l))
       for(let l=spacing-shore;l>=shore;l-=5)ctx.lineTo(...project(d+80,origin+l))
-      ctx.fillStyle='#355549';ctx.fill()
+      ctx.fillStyle='#535c61';ctx.fill()
     }
     const lo=Math.max(from,Math.floor((mid-range)/20)*20),hi=Math.min(to,mid+range)
     if(hi<=lo)continue
@@ -86,7 +80,7 @@ export function bindAtlas(menu,canvas){
       for(let l=-shore;l<=shore;l+=25)ctx.lineTo(...project(end+dir*headland(l,origin,dir),origin+l))
       for(let l=shore;l>=-shore;l-=25)ctx.lineTo(...project(end,origin+l))
       ctx.closePath()
-      ctx.fillStyle='#355549';ctx.fill()
+      ctx.fillStyle='#535c61';ctx.fill()
       ctx.strokeStyle='#8d9e95';ctx.lineWidth=14;ctx.stroke()
     }
     for(const [extent,color] of [[shore,'#9caa9d'],[599,'#303b40']]){
@@ -165,7 +159,8 @@ export function bindAtlas(menu,canvas){
     }
     if(flag!=null){
       const route=new Path2D(),points=itinerary(state,{d:flag,l:menu.markLane||0})
-      for(let i=1;i<points.length;i++)trace(route,points[i-1],points[i])
+      route.moveTo(...project(points[0].d,points[0].l))
+      for(let i=1;i<points.length;i++)traceLeg(points[i-1],points[i],points[i+1],4,(d,l)=>route.lineTo(...project(d,l)))
       stroke(route,'#092f38',Math.max(7*unit,6/k));stroke(route,'#52f8ce',Math.max(4*unit,3.4/k))
     }
     ctx.restore()
@@ -183,6 +178,10 @@ export function bindAtlas(menu,canvas){
     }
     pins.length=0
     if(!event){
+      const [u,v]=screen(fountain.d,fountain.l)
+      pins.push({a:u,b:v,id:-2,width:55})
+      dot(u,v,9,'#102334');dot(u,v,6,'#58dcff');dot(u,v,3,'#fff')
+      label(u,v+23,'Fontana Centrale','#92eaff')
       const [a,b]=screen(4280,-2800)
       pins.push({a,b,id:-1,width:48})
       dot(a,b,9,'#102b23')
@@ -253,8 +252,8 @@ export function bindAtlas(menu,canvas){
   canvas.onpointerup=e=>{
     pointers.delete(e.pointerId)
     if(!moved&&!event){
-      const pin=pins.find(({a,b,width,id})=>Math.hypot(e.clientX-a,e.clientY-b)<15||Math.abs(e.clientX-a)<width&&Math.abs(e.clientY-b+(id===-1?-20:20))<10)
-      if(pin){if(pin.id===-1)ridge();else menu.act('site-'+pin.id);return}
+      const pin=pins.find(({a,b,width,id})=>Math.hypot(e.clientX-a,e.clientY-b)<15||Math.abs(e.clientX-a)<width&&Math.abs(e.clientY-b+(id<0?-20:20))<10)
+      if(pin){if(pin.id===-2)piazza();else if(pin.id===-1)ridge();else menu.act('site-'+pin.id);return}
       const {d,l}=unproject((e.clientX-x)/k,(e.clientY-y)/k)
       const island=islandAt(l)
       if(Math.abs(l-island.x)>shore||d<island.from||d>=island.to)return
@@ -264,6 +263,11 @@ export function bindAtlas(menu,canvas){
       menu.placed()
     }
   }
+  function piazza(){
+    menu.mark=fountain.arrival;menu.markLane=0;menu.placed()
+  }
+  const plaza=root.querySelector('#fountain')
+  if(plaza)plaza.onclick=piazza
   function ridge(){
     menu.mark=4280;menu.markLane=-2800;menu.placed()
   }

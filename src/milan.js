@@ -1,11 +1,11 @@
 import * as T from 'three'
-import {elevation,islets,rim,piers} from './lagoon.js'
+import {elevation,piers} from './lagoon.js'
 import {common} from './light.js'
 import {Batch} from './road.js'
 import {CHUNK,roadPoint as world,random,stageAt} from './route.js'
 import {facades} from './milan-detail.js'
 import {quarter,along,roadSteps,roadWidth,outskirts} from './quarters.js'
-import {parkLink,headland,islandAt,cityLength,bridge,spacing,sightIslands,sightOffsets,sights,junction,shore} from './city-route.js'
+import {fountain,parkLink,headland,islandAt,cityLength,bridge,spacing,sightIslands,sightOffsets,sights,junction,shore} from './city-route.js'
 
 // The block shares materials and textures across all visible streets.
 export function cityMaterial(uniforms){
@@ -59,6 +59,10 @@ export function cityMaterial(uniforms){
         c*=.81+.18*sin(y*3.3);
         if(fract(x*.68)<.05||abs(y-2.14)<.044)c=vec3(.06,.05,.044);
         if(y>2.2)glow=.12+dusk*.43;
+      }else if(kind>9.5){
+        float wave=sin(6.*P.x+clock*2.)+sin(8.*P.z+clock*3.+y*11.);
+        c*=1.+.19*wave;
+        c+=vec3(.22,.34,.39)*smoothstep(1.,1.9,wave);
       }else if(kind>8.5){
         vec2 uv=vec2(.83*P.x+.39*P.z+.52*P.y,P.z-.37*P.x+.81*P.y);
         vec4 coarse=texture2D(schist,uv*.19),fine=texture2D(schist,uv*1.24);
@@ -85,6 +89,7 @@ export function cityMaterial(uniforms){
       vec3 lit=c*(ambientLight(n,P)+keyLight*max(0.,dot(n,sun))*sh);
       lit*=.92+.1*noise;
       lit*=mix(.64,1.,smoothstep(0.,2.8,y));
+      if(kind>9.5)lit+=.39*c;
       lit+=glow*vec3(1.,.65,.27);
       gl_FragColor=vec4(aerial(lit,P),1.);
     }`})
@@ -137,7 +142,7 @@ export function cityBlock(start,material,forest,origin=0){
   if(parkLink(start,origin)){
     for(let l=shore;l<spacing-shore;l+=10){
       const v=(u,z)=>roadPoint(start+z,u,.004)
-      for(let z=0;z<80;z+=16)b.face(v(l,z),v(l+10,z),v(l+10,z+16),v(l,z+16),green)
+      for(let z=0;z<80;z+=16)b.face(v(l,z),v(l+10,z),v(l+10,z+16),v(l,z+16),stone,5)
       if(l%20===0)frame(start+16,l).tree(0,0,0,1.45)
     }
   }
@@ -147,7 +152,7 @@ export function cityBlock(start,material,forest,origin=0){
     if(start!==(dir<0?end:end-CHUNK))continue
     const v=(l,t,h)=>roadPoint(end+dir*headland(l,origin,dir)*t,l,h)
     for(let l=-shore;l<shore;l+=25){
-      b.face(v(l,0,-.04),v(l+25,0,-.04),v(l+25,.94,.03),v(l,.94,.03),green)
+      b.face(v(l,0,-.04),v(l+25,0,-.04),v(l+25,.94,.03),v(l,.94,.03),stone,5)
       b.face(v(l,.94,.03),v(l+25,.94,.03),v(l+25,1,-.22),v(l,1,-.22),cream,7)
       if(l%100===0&&Math.abs(l)<530){
         const d=end+dir*headland(l,origin,dir)*.52
@@ -191,7 +196,7 @@ export function cityBlock(start,material,forest,origin=0){
   for(let l=-shore;l<shore;l+=dx)for(let z=0;z<80;z+=dz){
     const beach=Math.abs(l+dx*.5)>600&&!parkLink(start,l<0?origin-spacing:origin)
     const v=(a,c)=>roadPoint(start+z+a,l+c,upland?-.14:-.06)
-    b.face(v(0,0),v(0,dx),v(dz,dx),v(dz,0),beach?[.82,.63,.37]:upland?[.135,.226,.065]:[.19,.29,.11],beach?7:0)
+    b.face(v(0,0),v(0,dx),v(dz,dx),v(dz,0),beach?[.82,.63,.37]:upland?[.135,.226,.065]:stone,beach?7:upland?0:5)
   }
   for(const {e,lo,hi} of streets){
     if(e.kind==='bridge')continue
@@ -413,6 +418,7 @@ export function cityBlock(start,material,forest,origin=0){
       positions.set(key,i)
     }
   }
+  if(!origin&&start===Math.floor(fountain.d/CHUNK)*CHUNK)addFountain(b)
   for(const {point} of sites)world(-point.z,point.x,point.y-3,point)
   const packet=b.packet(),geo=new T.BufferGeometry()
   for(const k of ['position','normal','tone','uv'])geo.setAttribute(k,new T.BufferAttribute(packet[k],k==='uv'?2:3))
@@ -425,25 +431,41 @@ export function cityBlock(start,material,forest,origin=0){
   return mesh
 }
 
+// Build in world space so the boulevard projection cannot shear the bowls.
+function addFountain(b){
+  const o=world(fountain.d,fountain.l),marble=[.92,.84,.68],water=[.025,.51,.62],spray=[.61,.94,1]
+  const point=(a,r,y,w=0)=>new T.Vector3(o.x+r*Math.cos(a)-w*Math.sin(a),o.y+y,o.z+r*Math.sin(a)+w*Math.cos(a))
+  function turn(profile,tone,kind=0){
+    for(let i=0;i<36;i++){
+      const a=i*Math.PI/18,z=(i+1)*Math.PI/18
+      for(let j=1;j<profile.length;j++){
+        const u=profile[j-1],v=profile[j]
+        b.face(point(a,...u),point(a,...v),point(z,...v),point(z,...u),tone,kind)
+      }
+    }
+  }
+  turn([[14,.006],[.01,.006]],marble,5)
+  turn([[12,.012],[11.6,.012]],[.13,.29,.23])
+  turn([[8,0],[8,.18],[7.5,.18],[7.5,.35],[7,.35],[6.83,.96],[7,1],[7,1.21],[6.46,1.21],[6.46,.86]],marble)
+  turn([[6.47,1],[1,1]],water,10)
+  turn([[1.7,.96],[1.7,1.35],[.74,1.72],[.6,2.53],[2.68,3.24],[2.76,3.47],[.46,3.47],[.32,4.55],[1.37,4.96],[1.4,5.16],[.01,5.16]],marble)
+  turn([[.65,2.28],[.72,2.4],[.65,2.52]],gold)
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6
+    for(const [r,end,h,lift,y] of [[5.85,2.35,1,2.45,1],[1.32,2.32,5.16,.32,3.47],[2.72,3.85,3.47,.35,1]]){
+      const jet=(t,w)=>point(a,r+(end-r)*t,h+(y-h)*t*t+lift*4*t*(1-t),w)
+      for(let j=0;j<10;j++){
+        const t=j/10,u=(j+1)/10
+        b.face(jet(t,-.084),jet(t,.084),jet(u,.084),jet(u,-.084),spray,10)
+      }
+    }
+  }
+}
+
 // A shared water plane continues beyond both ends and both beaches.
 export function ocean(material){
   const b=new Batch(),p=(x,z)=>new T.Vector3(x,2.78,z)
   b.face(p(-6000,4000),p(6000,4000),p(6000,-28000),p(-6000,-28000),glass,4)
-  for(const island of islets){
-    const [x,z,w]=island
-    const point=(i,f,y)=>{
-      const [u,v]=rim(island,i)
-      return new T.Vector3(x+(u-x)*f,y,z+(v-z)*f)
-    }
-    for(let i=0;i<32;i++){
-      b.face(point(i,1,2.79),point(i+1,1,2.79),point(i+1,.9,3.7),point(i,.9,3.7),cream,7)
-      b.face(point(i,.9,3.7),point(i+1,.9,3.7),point(i+1,0,w*.085+5),point(i,0,w*.085+5),green)
-    }
-    if(w>200){
-      b.box(new T.Vector3(x,w*.085+12,z),5,18,5,0,chalk)
-      b.box(new T.Vector3(x,w*.085+21,z),6,2,6,0,brick)
-    }
-  }
   for(const [x,z,w,h] of piers){
     b.box(new T.Vector3(x,3,z),w,.72,h,0,stone)
     if(h>w)for(let k=0;k<5;k++){

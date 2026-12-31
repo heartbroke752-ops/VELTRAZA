@@ -379,7 +379,7 @@ export class Renderer {
     for(const [i,g] of this.chunks){
       const offset=i*CHUNK-d
       g.visible=offset<ahead&&offset+CHUNK> -back
-      if(milan&&g.visible)for(const tree of g.userData.streetTrees||[])tree.visible=tree.userData.proxy||offset<62&&offset+CHUNK> -62
+      if(milan&&g.visible)for(const tree of g.userData.streetTrees||[])tree.visible=tree.userData.proxy||offset<62&&offset+CHUNK> -62&&tree.userData.near.containsPoint(this.car.position)
       const {panel,farCount,works,worksCount,bankDepth}=g.userData
       if(bankDepth)bankDepth.visible=g.visible&&offset>=-223&&offset<203
       const far=offset>71*this.view.verge||offset< -153*this.view.verge

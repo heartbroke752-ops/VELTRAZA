@@ -18,21 +18,22 @@ export const sights=[
   [4160,'Teatro alla Scala','Look left for the opera house with its arched porch.']
 ]
 
+export const fountain={d:2700,l:22,arrival:2650,radius:7}
 export const cityLength=5760,spacing=1400
 // The five districts share a common street survey but have staggered shorelines.
 export const islands=[
   {x:-2800,from:2880,to:5440,name:'San Luca'},
-  {x:-1400,from:640,to:5760,name:'Brera'},
+  {x:-1400,from:1440,to:5280,name:'Brera'},
   {x:0,from:0,to:cityLength,name:'Milano'},
-  {x:1400,from:0,to:5120,name:'Porta Romana'},
-  {x:2800,from:1760,to:4480,name:'Isola'}
+  {x:1400,from:800,to:4480,name:'Porta Romana'},
+  {x:2800,from:2240,to:4480,name:'Isola'}
 ]
 export const islandAt=l=>islands[Math.max(0,Math.min(4,Math.round(l/spacing)+2))]
 export const sightIslands=[0,0,0,0,0,0,0,0,1400,-1400,-2800,2800]
 export const sightOffsets=[-36,31,-43,30,-37,42,48,44,44,-39,30,-42]
 export const highlights=[0,8,9,10,11]
 export function parkLink(d,x){
-  return x===-1400&&d>=640&&d<5760&&(d<2720||d>=4080)
+  return x===-1400&&d>=islands[1].from&&d<islands[1].to&&(d<2720||d>=4080)
 }
 export const avenue=96,blockLength=160,firstJunction=40,lastJunction=5640
 export const junction=d=>Math.max(firstJunction,Math.min(lastJunction,firstJunction+blockLength*Math.round((d-firstJunction)/blockLength)))
@@ -49,9 +50,9 @@ export function bridge(j,left){
   return j>=Math.max(a.from,b.from)+40&&j<Math.min(a.to,b.to)-40&&((j-firstJunction)/blockLength+left/spacing)%3===0
 }
 
-// Green spits beyond the end of each promenade and a few small ferry piers.
+// Short promenades beyond the end of each promenade and a few small ferry piers.
 export function headland(l,x,dir){
   const phase=x/spacing+dir*2.5
   const taper=Math.max(0,1-(l/shore)**2)
-  return taper*(217+98*Math.sin(.008*l+phase)+65*Math.sin(.015*l-phase)+31*Math.cos(.033*l+phase))
+  return .18*taper*(217+98*Math.sin(.008*l+phase)+65*Math.sin(.015*l-phase)+31*Math.cos(.033*l+phase))
 }

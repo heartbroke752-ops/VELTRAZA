@@ -1,5 +1,5 @@
 import {axes} from './lagoon.js'
-import {islandAt,junction,bridge,spacing,shore,sightIslands,sights,sightOffsets} from './city-route.js'
+import {fountain,islandAt,junction,bridge,spacing,shore,sightIslands,sights,sightOffsets} from './city-route.js'
 import {nearbyLots,quarter} from './quarters.js'
 import {LENGTH,clamp} from './route.js'
 
@@ -34,8 +34,9 @@ export function cityContact(s){
     if(n<1e-6&&abs(t)>.001)push(sign(t)*r,sign(t)*c,length+radius-abs(t))
     else if(n<width+radius)push(n?u/n:c,n?v/n:-r,width+radius-n)
   }
+  post(fountain.d,fountain.l,fountain.radius)
   const origin=islandAt(s.l).x,local=s.l-origin
-  if(abs(local)>565){
+  if(abs(local)>585){
     if(bridge(j,local>0?origin:origin-spacing)&&abs(s.d-j)<7){
       push(0,-sign(s.d-j),abs(s.d-j)*scale+halfZ-6*scale)
     }else push(-sign(local),0,abs(local)+halfX-shore+2,false)

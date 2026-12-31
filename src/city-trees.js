@@ -33,9 +33,23 @@ export class CityTrees {
         mesh.setMatrixAt(i,matrix)
         mesh.setColorAt(i,color.setRGB(.88+.34*tint,.96,1-.12*tint))
       })
+      if(!proxy){
+        const bounds=new T.Box3()
+        for(const site of items)bounds.expandByPoint(site.point)
+        // Beyond 53 m the shader draws only the lightweight crowns.
+        mesh.userData.near=bounds.expandByScalar(64)
+      }
       root.add(mesh)
     }
-    this.models.forEach((model,id)=>batch(model,sites.filter(s=>s.id===id),false))
+    // Cull branches by neighbourhood rather than submitting a whole district.
+    const groups=new Map()
+    for(const site of sites){
+      const {x,z}=site.point
+      const key=(Math.floor(x/160)*1000+Math.floor(z/160))*3+site.id
+      if(!groups.has(key))groups.set(key,[])
+      groups.get(key).push(site)
+    }
+    for(const group of groups.values())batch(this.models[group[0].id],group,false)
     batch(this.poster,sites,true)
   }
 }

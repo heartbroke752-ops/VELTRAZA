@@ -1,6 +1,6 @@
 // Streets are a planar graph. District boundaries and the race boulevard
 // are constraints, not templates for local street or house placement.
-import {islands,sights,sightIslands,sightOffsets,bridge,spacing,milan} from './city-route.js'
+import {fountain,islands,sights,sightIslands,sightOffsets,bridge,spacing,milan} from './city-route.js'
 const {hypot,abs,min,max,atan2}=Math
 let seed=81754
 const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -83,10 +83,14 @@ export function roadWidth(e,t){
   if(e.last&&e.length-t<e.tail)return e.last.width+(e.w-e.last.width)*(e.length-t)/e.tail
   return e.w
 }
+let querySerial=0
 export function nearestStreet(d,l){
   let best=Infinity,answer
   const k=key(d,l)
+  const tag=++querySerial
   function check(e){
+    if(e.checked===tag)return
+    e.checked=tag
     const t=max(e.lead,min(e.length-e.tail,e.lead+(d-e.d0)*e.u+(l-e.l0)*e.v))
     consider(e,t)
     if(e.first)arc(e,e.first,true)
@@ -357,7 +361,15 @@ function foothills(){
     }
   }
 }
-if(milan){build();reserveForest();foothills()}
+if(milan){
+  build();reserveForest();foothills()
+  for(const list of [lots,...parcels.values(),...Array.from(blocks.values()).flatMap(q=>[q.homes,q.trees])]){
+    for(let i=list.length-1;i>=0;i--){
+      const p=list[i]
+      if(hypot(p.d-fountain.d,p.l-fountain.l)<24)list.splice(i,1)
+    }
+  }
+}
 
 export function itinerary(start,end){
   const a=nearestStreet(start.d,start.l),b=nearestStreet(end.d,end.l)
@@ -390,5 +402,23 @@ export function traceStreet(a,b,step,visit){
   for(let i=1;i<=count;i++){
     const p=along(e,start+(end-start)*i/count)
     visit(p.d,p.l)
+  }
+}
+
+// Route around planted islands, retaining the uncut graph for road drawings.
+export function traceLeg(a,b,next,step,visit){
+  const r=9.5
+  traceStreet(a,b,step,(d,l)=>{
+    if(a.circle&&hypot(d-a.d,l-a.l)<r)return
+    if(b.circle&&next&&hypot(d-b.d,l-b.l)<r)return
+    visit(d,l)
+  })
+  if(!b.circle||!next)return
+  const start=atan2(a.l-b.l,a.d-b.d),end=atan2(next.l-b.l,next.d-b.d)
+  const sweep=(start-end+2*Math.PI)%(2*Math.PI)
+  const count=max(1,Math.ceil(sweep*r/min(3,step)))
+  for(let i=0;i<=count;i++){
+    const angle=start-sweep*i/count
+    visit(b.d+r*Math.cos(angle),b.l+r*Math.sin(angle))
   }
 }
