@@ -13,7 +13,15 @@ const {PI,abs,sin,cos}=Math
 
 // Reuse the same small set of shapes for every junction and walking pose.
 function pool(scene,geometry,count){
-  const mesh=new T.InstancedMesh(geometry,new T.MeshBasicMaterial(),count)
+  // These shapes turn only about the vertical, so light from above can be
+  // baked into them and they read as rounded without a lighting pass.
+  const normal=geometry.attributes.normal,shade=new Float32Array(normal.count*3)
+  for(let i=0;i<normal.count;i++){
+    const lit=.5+.5*Math.max(0,.35*normal.getX(i)+.8*normal.getY(i)+.45*normal.getZ(i)+.15)
+    shade.fill(Math.min(1,lit),i*3,i*3+3)
+  }
+  geometry.setAttribute('color',new T.BufferAttribute(shade,3))
+  const mesh=new T.InstancedMesh(geometry,new T.MeshBasicMaterial({vertexColors:true}),count)
   mesh.frustumCulled=false
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   mesh.layers.set(5)
@@ -43,8 +51,8 @@ function limb(mesh,a,b,w,ink){
 export class StreetLife{
   constructor(scene){
     this.box=pool(scene,new T.BoxGeometry(),512)
-    this.round=pool(scene,new T.SphereGeometry(.5,8,6),520)
-    this.limb=pool(scene,new T.CylinderGeometry(.44,.52,1,6),900)
+    this.round=pool(scene,new T.SphereGeometry(.5,12,9),1400)
+    this.limb=pool(scene,new T.CylinderGeometry(.44,.52,1,10),900)
     this.pools=[this.box,this.round,this.limb]
   }
   signal(j,l,dir,cross,time){
@@ -73,7 +81,11 @@ export class StreetLife{
     const point=(x,y,z)=>new T.Vector3(origin.x+scale*(x*cos(a)+z*sin(a)),origin.y+scale*y,origin.z+scale*(x*sin(a)-z*cos(a)))
     put(this.round,point(0,1.62+bob,.04),.218*scale,.298*scale,.24*scale,skin,a)
     put(this.round,point(0,1.716+bob,.01),.235*scale,.175*scale,.255*scale,seed%3?0x38291e:0x715444,a)
-    put(this.limb,point(0,1.16+bob,0),.424*scale,.602*scale,.278*scale,coat,a,-.06)
+    // Neck, a chest that tapers to the waist, and rounded hips.
+    put(this.limb,point(0,1.47+bob,.02),.09*scale,.11*scale,.09*scale,skin,a)
+    put(this.round,point(0,1.3+bob,.005),.4*scale,.32*scale,.25*scale,coat,a)
+    put(this.limb,point(0,1.12+bob,0),.31*scale,.4*scale,.21*scale,coat,a)
+    put(this.round,point(0,.93+bob,0),.32*scale,.22*scale,.23*scale,trousers,a)
     if(seed%3===0)put(this.box,point(0,1.18+bob,-.166),.29,.362,.143,0x4a392b,a)
     for(const side of [-1,1]){
       const swing=step*side,lift=moving?.13*Math.max(0,cos(t)*side):0
@@ -85,6 +97,8 @@ export class StreetLife{
       const elbow=point(.22*side,1.11+bob,-.122*swing-.042)
       limb(this.limb,point(.167*side,1.39+bob,0),elbow,.118*scale,coat)
       limb(this.limb,elbow,point(.207*side,.872+bob,.065-.21*swing),.098*scale,coat)
+      put(this.round,point(.207*side,.835+bob,.068-.215*swing),.085*scale,.11*scale,.085*scale,skin,a)
+      put(this.round,knee,.14*scale,.14*scale,.14*scale,trousers,a)
     }
   }
   update(s){

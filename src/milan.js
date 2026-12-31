@@ -87,6 +87,9 @@ const chalk=[.81,.75,.63],marble=[.95,.87,.79],brick=[.51,.156,.077],iron=[.056,
   stone=[.49,.43,.36],shade=[.058,.048,.045],terracotta=[.47,.135,.059]
 const walls=[chalk,[.78,.43,.25],[.86,.68,.41],[.69,.43,.35],[.67,.65,.53],[.59,.66,.63]]
 const tau=Math.PI*2
+// Ochres, creams, faded reds and grey stone of central Milan.
+const palazzi=[[.84,.66,.4],[.9,.8,.6],[.74,.47,.33],[.8,.7,.55],[.62,.6,.55],[.86,.72,.5],[.7,.55,.42],[.77,.75,.68]]
+const awnings=[[.092,.215,.051],[.35,.07,.05],[.06,.1,.17],[.8,.7,.5]]
 export function cityBlock(start,material,forest,origin=0){
   // Assemble in street coordinates, then project the finished surfaces so
   // road seams, bridge decks, paths and canals follow exactly the same bends.
@@ -285,22 +288,55 @@ export function cityBlock(start,material,forest,origin=0){
         if(l>150&&alleyDistance(d,origin+side*l)<24)return
         plots.push({d,l:origin+side*l,front:front*side,n:n+Math.abs(origin/100)})
       }
-      if(!plaza&&!park){
-        if(gap>=20&&(!modern||d%80===10))plot(water?25:13,1)
-        else house(water?34:21,-1,true)
+      // A Milanese street is a continuous wall of palazzi behind the pavement.
+      // Each frontage faces its avenue; the tram siding keeps its own room.
+      // Ironwork and awnings go only on the street in front of the driver;
+      // fronts seen across a block keep their shape and windows.
+      function palazzo(l,face,detail=false){
+        const {box}=frame(at,side*l)
+        const x=face*side,deep=14
+        const floors=modern&&rng()>.45?7+Math.floor(rng()*6):4+Math.floor(rng()*3)
+        const tower=floors>6,h=floors*3.45+.9
+        const tint=palazzi[Math.floor(rng()*palazzi.length)]
+        const cloth=awnings[Math.floor(rng()*awnings.length)]
+        box(0,0,0,deep,h,span,tower?glass:tint,tower?2:1)
+        // Stone ground floor with lit shop windows and a moulding above.
+        box(x*(deep/2+.08),0,0,.2,3.7,span,stone)
+        for(const j of gap<20||!detail?[0]:[-6.4,0,6.4]){
+          box(x*(deep/2+.22),.3,j,.1,2.5,gap<20?5:detail?4.6:17,iron,6)
+          if(detail&&rng()>.45)box(x*(deep/2+.8),2.95,j,1.3,.12,5.2,cloth)
+        }
+        box(x*(deep/2+.2),3.7,0,.46,.28,span,chalk)
+        box(0,h,0,deep+1,.34,span,tower?iron:chalk)
+        if(!tower){
+          box(0,h+.34,0,deep-.2,.85,span-.15,terracotta)
+          if(detail)box(0,h+1.19,0,deep-5,.7,span-.3,terracotta)
+          if(detail)box(rng()*4-2,h+1.8,rng()*span*.6-span*.3,.8,1.5,1,brick)
+          // Iron balconies on one or two floors, never the same pattern twice.
+          const first=1+Math.floor(rng()*2),wide=gap<20?5.4:rng()>.5?17:6
+          for(let f=first;detail&&f<floors;f+=3){
+            const y=3.45*f+.3,out=x*(deep/2+.55)
+            box(out,y,0,1.1,.16,wide,chalk)
+            box(out+x*.5,y+1.02,0,.07,.07,wide,iron)
+            for(const k of [-wide/2,0,wide/2])box(out+x*.5,y+.16,k,.06,.9,.06,iron)
+          }
+        }
+        // A quoin between neighbours reads as separate houses.
+        if(detail)box(x*(deep/2+.1),3.9,span/2-.14,.16,h-3.9,.28,chalk)
       }
-      if(!plaza){
-        if(gap>=20&&d%80!==10)plot(83,-1)
-        else house(avenue-21,1,false)
+      const siding=!origin&&side>0&&zone!==5&&start%960===0&&d-start>40
+      // A square stays open only on the side its landmark stands.
+      const square=sights.some(([at],id)=>sightIslands[id]===origin&&
+        Math.sign(sightOffsets[id])===side&&d>at-28&&d<at+205)
+      if(!square&&!park){
+        if(water)house(34,-1,true)
+        else if(!siding)palazzo(18.6,-1,zone!==5)
       }
-      if(!plaza&&gap<20){
-        const shop=frame(at,side*49)
-        shop.box(0,0,0,27,13.98,span,walls[Math.floor(rng()*walls.length)],1)
-        shop.box(0,13.98,0,27.65,.43,span+.4,chalk)
+      if(!square){
+        palazzo(avenue-18.6,1)
+        palazzo(avenue+18.6,-1)
       }
       if(gap>=20){
-        if(d%80===10)house(avenue+22,-1,false)
-        else plot(109,1)
         for(const l of [250,410,coast]){
           if(d%40!==10)plot(l-13,-1)
           if(l!==coast&&d%40!==10)plot(l+13,1)
