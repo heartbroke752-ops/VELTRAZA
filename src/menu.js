@@ -19,6 +19,10 @@ import {designOptions,designFor,raceNumbers} from './livery.js'
 import {weatherNames} from './climate.js'
 import {tracks} from './audio.js'
 const $=id=>document.getElementById(id)
+const pending=new Set(['lobby','race','trial','raceNow','trialNow'])
+function comingSoon(id,label,icon){
+  return row(id,label,icon,'Coming soon').replace('<button ','<button disabled aria-disabled="true" ')
+}
 const row=(id,label,pic,right='')=>'<button class="row" data-action="'+id+'">'+(pic?.startsWith('#')?'<span class="ordinal">'+pic.slice(1)+'</span>':pic?icon(pic):'')+'<span>'+label+'</span>'+(right?'<span class="end">'+right+'</span>':'')+'</button>'
 const adjust=(id,label,right,pic)=>row(id,label,pic,icon('left',14)+right+icon('arrow',14))
 const hints=(...list)=>'<div class="hints">'+list.map(([id,label,key])=>'<button data-action="'+id+'"><kbd>'+key+'</kbd>'+label+'</button>').join('')+'</div>'
@@ -33,6 +37,7 @@ const labels={
 }
 export class Menu {
   constructor(app){
+    this.eventsEnabled=false
     this.app=app
     this.root=$('overlay')
     this.index=0;this.page='';this.history=[];this.group=0
@@ -92,6 +97,11 @@ export class Menu {
     this.app.invalidate()
   }
   show(page,select=0){
+    if(pending.has(page)&&(!this.eventsEnabled||page==='lobby'))return
+    if(page==='garage'){
+      this.app.game.preloadGarage?.()
+      if(!globalThis.navigator?.connection?.saveData)this.app.game.loadBike?.().catch(()=>{})
+    }
     if(page==='route'&&this.page!=='route'){this.mark=null;this.markLane=this.app.state.destinationLane||0;this.atlasView=null}
     this.app.clearInput()
     this.app.audio.paused(true)
@@ -152,10 +162,12 @@ export class Menu {
     const backHint=hints(['select','Select','Enter'],['back','Back','Esc'])
     let body='',footer=normalHints
     if(this.page==='pause'){
-      const challenge=s.competing?row('standings','Standings','chequers',s.race.place+' / '+s.race.total)+row('endRace','Leave race','road'):
-        (s.racing?'':row('race','Road race','chequers'))+row('trial',s.racing?'Leave time trial':'Time trial','timer')
+      const challenge=this.eventsEnabled?
+        (s.competing?row('standings','Standings','chequers')+row('endRace','Leave race','road'):
+        (s.racing?'':row('race','Road race','chequers'))+row('trial',s.racing?'Leave time trial':'Time trial','timer')):
+        comingSoon('race','Road race','chequers')+comingSoon('trial','Time trial','timer')
       body='<nav>'+row('resume','Resume','resume')+(event&&s.started?'':row('garage','Change car','car'))+
-        (!event&&this.app.duo.online?row('lobby','Private drive','duo'):'')+bookmark+row('route','Route map','pin')+challenge+times+
+        comingSoon('lobby','Private drive','duo')+bookmark+row('route','Route map','pin')+challenge+times+
         row('photo','Photo mode','photo')+row('settings','Settings','tune')+row('controls','Controls','controls')+row('restart','Restart','restart')+'</nav>'
       if(s.pair){
         const t=s.pair.peer
@@ -263,7 +275,7 @@ export class Menu {
     }
     if(['restart','trial','endTrial','endRace','travel','bookmark'].includes(this.page)){
       const message={
-        restart:['Back to the start','This will restart the entire route.','Restart','restartNow'],
+        restart:['Fontana Centrale','Restart your drive beside the fountain.','Restart','restartNow'],
         trial:['One road. Six sectors.','Drive all '+km(LENGTH/1000)+' to '+finishName+' against the clock. Traffic and cruise are off. Impacts and recoveries add time. The clock starts on throttle.','Start time trial','trialNow'],
         endRace:['Switch to free drive','End this race and continue from here in a repaired car.','Leave race','endRaceNow'],
         endTrial:['Switch to free drive','End this attempt and continue driving from here.','Leave time trial','endTrialNow'],
@@ -292,7 +304,7 @@ export class Menu {
     }else if(this.page==='finish'){
       body='<div class="stack"><div class="kicker">'+(s.racing?(this.app.record?'New personal best':'Time trial'):'Drive complete')+'</div><div class="subhead">'+finishName+'</div>'+
         stats([['Distance',km((LENGTH-s.entry)/1000)],['Time',timeStr(s.timing)],['Peak speed',Math.round(s.peak*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')],s.racing?['Penalties','+'+s.penalty+' s']:['Overtakes',String(s.passes)]])+
-        row('restartNow',s.racing?'Retry trial':'Drive again','restart')+times+(s.racing?row('freeNow','Free drive','road'):row('trialNow','Time trial','timer'))+row('photo','Photo mode','photo')+(s.racing?'':row('route','Route map','pin'))+'</div>'
+        row('restartNow',s.racing?'Retry trial':'Drive again','restart')+times+(s.racing?row('freeNow','Free drive','road'):comingSoon('trialNow','Time trial','timer'))+row('photo','Photo mode','photo')+(s.racing?'':row('route','Route map','pin'))+'</div>'
       footer=hints(['select','Select','Enter'])
     }
     if(this.page==='photo'){
@@ -309,7 +321,7 @@ export class Menu {
     }
     if(this.page==='lobby')this.app.duo.bind()
     if(this.page==='route')this.bindMap()
-    this.items=Array.from(this.root.querySelectorAll('.row'))
+    this.items=Array.from(this.root.querySelectorAll('.row:not(:disabled)'))
     // Keep headings visible on short screens when opening a page. Otherwise
     // scrolling the first action into view skips the brief above a race grid.
     this.highlight(this.index,false,this.index!==0)
@@ -398,6 +410,7 @@ export class Menu {
     if(this.page==='photo'&&(code==='Minus'||code==='NumpadSubtract'))this.zoom(2)
   }
   async act(name,step=1){
+    if(name==='lobby'||name.startsWith('duo-')||(!this.eventsEnabled&&pending.has(name)))return
     const app=this.app,p=app.prefs,s=app.state
     const event=s.racing||s.competing
     if(this.busy||this.page==='photo'&&app.saving&&name!=='back'&&name!=='resume')return
@@ -517,7 +530,11 @@ export class Menu {
     if(name.startsWith('car-')){
       const id=Number(name.slice(4))
       this.busy=true
-      try{await app.select(id);this.index=id;this.build()}finally{this.busy=false}
+      const status=this.root.querySelector('.detail')
+      if(status)status.textContent='Preparing '+lineup[id].name+'…'
+      try{await app.select(id);this.index=id;this.build()}
+      catch{if(status)status.textContent='Car unavailable. Select again to retry.'}
+      finally{this.busy=false}
       return
     }
     if(name==='bike'){

@@ -25,7 +25,7 @@ import {reflectionBand} from './reflection-band.js'
 import {signage} from './signage.js'
 import {surfaceMaterials} from './surface.js'
 import {Landscape} from './landscape.js'
-import {milan,islands} from './city-route.js'
+import {milan,islands,fountain} from './city-route.js'
 import {corridor,roadData} from './road.js'
 import {RoadBands} from './road-bands.js'
 import {vehicleData,Motor,lineup} from './motor.js'
@@ -231,7 +231,7 @@ export class Renderer {
     await this.changeCar(0)
     this.setupPost()
     this.resize()
-    this.stream(0,true)
+    this.stream(milan?fountain.arrival:0,true)
     notify()
   }
   model(id){
@@ -240,16 +240,16 @@ export class Renderer {
       .finally(()=>this.models.delete(id)))
     return this.models.get(id)
   }
-  async changeCar(id,tint=lineup[id].tint){
-    if(!this.data[id])await this.model(id)
-    prepareCoachView(this.data[id])
-    this.crashes?.reset()
-    this.cockpit?.repair?.()
-    if(this.car){
-      this.crashes?.prepareBodies?.([this.data[id]])
-      this.car.removeFromParent()
-      this.reflector.removeFromParent()
+  preloadGarage(){
+    const idle=fn=>globalThis.requestIdleCallback?requestIdleCallback(fn,{timeout:1800}):setTimeout(fn,80)
+    for(const [id,car] of lineup.entries()){
+      if(this.garage.has(id))continue
+      this.model(id).then(()=>idle(()=>this.preparePair(id,car.tint))).catch(()=>{})
     }
+  }
+  preparePair(id,tint){
+    if(this.garage.has(id))return this.garage.get(id)
+    prepareCoachView(this.data[id])
     // Keep at most one pair per model. Disposing the last owner of the
     // full paint program used to make the driver relink the whole glass
     // and wheel shader during the first frame of every garage change.
@@ -278,6 +278,18 @@ export class Renderer {
       reflector.renderOrder=-38
       pair={car,reflector}
       this.garage.set(id,pair)
+    }
+    return pair
+  }
+  async changeCar(id,tint=lineup[id].tint){
+    if(!this.data[id])await this.model(id)
+    const pair=this.preparePair(id,tint)
+    this.crashes?.reset()
+    this.cockpit?.repair?.()
+    if(this.car){
+      this.crashes?.prepareBodies?.([this.data[id]])
+      this.car.removeFromParent()
+      this.reflector.removeFromParent()
     }
     this.car=pair.car
     this.reflector=pair.reflector

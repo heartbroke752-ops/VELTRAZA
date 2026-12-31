@@ -1,4 +1,4 @@
-import {mapSuffix,milan} from './city-route.js'
+import {mapSuffix,milan,fountain} from './city-route.js'
 import {profiles,pixelBudget} from './fidelity.js'
 import {showPlates} from './plates.js'
 import {warmDevice,loaderProgress} from './warmup.js'
@@ -75,7 +75,7 @@ export class Strada {
     }
     this.input=new Input(this)
     this.menu=new Menu(this)
-    this.duo=new Duo(this,staging)
+    this.duo=new Duo(this,true)
     this.hideHud=false
     this.record=false
     this.fps=0
@@ -96,22 +96,26 @@ export class Strada {
     this.workTimer=new WorkTimer(game.r.getContext())
     const sample=this.audio.surfaceMaps(game.rig.u,game.r,game.funivia?.run)
       .then(()=>{this.state.sampleWater=game.trails.sample=this.audio.sonic.water})
-    if(this.prefs.car)await this.select(this.prefs.car)
-    else this.applyDesign()
+    const bike=this.prefs.bike
+    if(this.prefs.car){
+      try{await this.select(this.prefs.car)}
+      catch{this.prefs.car=0;this.applyDesign()}
+    }else this.applyDesign()
+    this.prefs.bike=bike
     this.applyPrefs()
-    this.state.reset()
+    this.state.reset(fountain.arrival,'drive')
     this.journey.begin(this.state)
     this.state.bike=this.prefs.bike
     if(this.prefs.bike){
-      await game.loadBike().catch(e=>console.warn(e))
+      try{await game.loadBike()}catch{this.state.bike=this.prefs.bike=false}
     }
     report(.55,'Preparing the light')
     await Promise.all([sample,warmDevice(game,(v,stage)=>report(.55+.4*v,stage),this.prefs.camera===4)])
-    report(.97,'Ready at '+sections[0].name)
+    report(.97,'Ready at Fontana Centrale')
     game.draw(this.state,0,null,true)
     this.samples=1;this.dirty=false
     this.hud.update(this.state,performance.now(),0)
-    report(1,'Ready at '+sections[0].name)
+    report(1,'Ready at Fontana Centrale')
     this.hud.root.hidden=staging&&!params.has('hud')
     if(staging)loader.hidden=true
     else{
@@ -119,7 +123,8 @@ export class Strada {
       setTimeout(()=>loader.hidden=true,470)
     }
     this.ready=true
-    this.duo.ready()
+    // Prepare the two unselected cars outside the first interactive frame.
+    if(!navigator.connection?.saveData)game.preloadGarage()
     if(staging||import.meta.env.DEV||params.has('diagnostics')){
       Object.assign(window,{game,state:this.state,app:this,ready:true})
       if(staging)this.installStudio()
@@ -159,7 +164,7 @@ export class Strada {
   installStudio(){
     const g=this.game,s=this.state
     g.scale=1;if(g.nature)g.nature.density=1;g.resize()
-    window.show=(d=0,style='afternoon',view=0,orb=null,l=1.38)=>{
+    window.show=(d=fountain.arrival,style='afternoon',view=0,orb=null,l=1.38)=>{
       s.select(g.car.data.id)
       s.weather=g.rig.weather
       s.reset(d);s.l=l;s.lamps=tunnelShade(d)
@@ -180,9 +185,9 @@ export class Strada {
   invalidate(){this.dirty=true}
   clearInput(){this.pacer.reset();this.input.clear();this.state.request=0;this.step=0;this.last=0;this.resetStats()}
   resetStats(){this.stats={start:0,count:0,steady:0,seconds:0,fast:0,lag:0}}
-  restart(distance=0,mode=this.state.mode){
+  restart(distance,mode=this.state.mode){
     this.state.difficulty=this.prefs.difficulty
-    this.state.reset(distance,mode)
+    this.state.reset(distance??(mode==='drive'&&milan?fountain.arrival:0),mode)
     this.journey.begin(this.state)
     this.trial.start(this.state)
     this.sectors.result=null
@@ -201,12 +206,12 @@ export class Strada {
   }
   async select(id){
     if((this.state.competing||this.state.racing)&&this.state.started)return
+    if(id!==this.state.carId)await this.game.changeCar(id,this.prefs.paints[id])
     if(this.prefs.bike){
       this.prefs.bike=this.state.bike=false
       this.game.force=true;this.applyPrefs();this.save();this.invalidate()
     }
     if(id===this.state.carId)return
-    await this.game.changeCar(id,this.prefs.paints[id])
     this.state.select(id)
     this.prefs.car=id
     this.applyDesign()
@@ -217,6 +222,7 @@ export class Strada {
     try{await this.game.loadBike()}
     catch(e){console.warn(e);this.hud.toast('Could not load the bike');return}
     this.prefs.bike=this.state.bike=true
+    this.save();this.invalidate()
     this.game.force=true
     this.applyPrefs()
   }

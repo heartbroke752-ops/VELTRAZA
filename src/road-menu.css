@@ -230,3 +230,6 @@
  #overlay:is(.pause,.settings,.controls,.lobby) .panel h1{font-size:25px}
  #overlay.settings .optionHelp{display:none}
 }
+
+#overlay .row:disabled{color:#b2b7bd;cursor:default;background:transparent}
+#overlay .row:disabled .end{color:#ffda65;font-size:.76em;white-space:nowrap}

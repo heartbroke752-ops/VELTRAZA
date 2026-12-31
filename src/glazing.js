@@ -52,6 +52,37 @@ export function attachCabin(params,id){
 // The painted canopy is a structural, closed skin under the glass.
 // Trace from each real pane inwards in its own frame. Keep the opaque
 // depth and the original heater, seal, wiper and damaged glass draws.
+// Shared dimensions and material for the cabin ray intersections and H2 mesh.
+export const driverKit={
+  crown:[.113,.136,.139],chin:[.098,.061,.098],offset:[0,.067,.067],
+  suit:[.066,.077,.089],glove:[.105,.114,.122],chest:[.226,.239,.123]
+}
+export const driverFinish=/*glsl*/`
+float piping(float x,float halfWidth){
+  return 1.-smoothstep(halfWidth*.56,halfWidth,abs(x));
+}
+
+vec3 driverHelmet(vec3 h,float sky,float sheen,vec3 reflected){
+  vec3 material;
+    float brow=.176+.136*sat(-h.z)-.081*h.x*h.x;
+    float width=.072+.184*smoothstep(-.07,.862,-h.z);
+    float bezel=max(abs(h.y-brow)-width,h.z-.139+1.93*(h.y-.153)*(h.y-.153));
+    float visor=1.-smoothstep(-.024,.029,bezel);
+    material=vec3(.093,.101,.116)*sky;
+    float vent=piping(h.y+.408-.164*abs(h.x),.039)*piping(h.x,.468)*step(h.z,0.);
+    material*=1.-.708*vent;
+    float strip=piping(h.y-.367+.107*h.x+.124*h.x*h.x,.036);
+    vec3 shield=vec3(.023,.031,.042)+reflected*(.039+.05*sheen);
+    shield+=vec3(.069,.085,.106)*strip;
+    material=mix(material,shield,visor);
+    material*=1.-.57*piping(bezel,.046);
+    material+=vec3(.105,.121,.138)*piping(bezel-.059,.018)*smoothstep(.102,.387,h.y);
+    float hinge=length(h.zy-vec2(.124,.157));
+    material+=vec3(.114)*piping(hinge-.064,.035);
+    material+=vec3(.077,.092,.113)*sheen*sheen;
+  return material;
+}
+`
 export const glazing=/*glsl*/`
 #ifndef LITE
 uniform mat4 modelMatrix;
@@ -88,10 +119,7 @@ void headPad(vec3 p,vec3 ray,bool vintage,inout vec2 hit,inout vec3 local){
   }
 }
 
-float piping(float x,float halfWidth){
-  return 1.-smoothstep(halfWidth*.56,halfWidth,abs(x));
-}
-
+${driverFinish}
 // Project through the far window, retaining the dark pillars, headliner
 // and transmission tint of the second pane. Probe sampling is confined
 // to the actual opening and uses explicit LOD to soften distant scenery.
@@ -202,9 +230,9 @@ void cabinParts(vec3 p,vec3 d,bool vintage,bool track,inout vec2 hit,inout vec3 
   // Closed helmet, racing suit, and two sleeved forearms. Rotate the
   // steering index about the actual inclined steering-column pivot.
   vec3 centre=vec3(-.345+cabinMotion.z,1.062,.232+cabinMotion.w);
-  cushion(p-centre,d,vec3(.113,.136,.139),5.,hit,uvw);
-  cushion(p-centre+vec3(0,.067,.067),d,vec3(.098,.061,.098),14.,hit,uvw);
-  cushion(p-vec3(-.345,.754,.203),d,vec3(.226,.239,.123),4.,hit,uvw);
+  cushion(p-centre,d,vec3(${driverKit.crown.join(",")}),5.,hit,uvw);
+  cushion(p-centre+vec3(${driverKit.offset.join(",")}),d,vec3(${driverKit.chin.join(",")}),14.,hit,uvw);
+  cushion(p-vec3(-.345,.754,.203),d,vec3(${driverKit.chest.join(",")}),4.,hit,uvw);
   cushion(p-vec3(-.345,.736,-.626),d,vec3(.261,track?.15:.172,.173),7.,hit,uvw);
   vec3 j=p-vec3(-.345,cabinColumn.xy);
   mat2 tilt=mat2(cabinReach.x,cabinReach.y,-cabinReach.y,cabinReach.x);
@@ -293,25 +321,10 @@ vec3 cabinView(vec3 p,vec3 view,vec3 reflected,float shade){
   }else if(shape==5||shape==14){
     // Both the crown and the projecting chin share one shell finish.
     // The smoke shield narrows at its pivots, with a curved upper lip.
-    vec3 h=(q-vec3(-.345+cabinMotion.z,1.062,.232+cabinMotion.w))/vec3(.113,.136,.139);
-    float brow=.176+.136*sat(-h.z)-.081*h.x*h.x;
-    float width=.072+.184*smoothstep(-.07,.862,-h.z);
-    float bezel=max(abs(h.y-brow)-width,h.z-.139+1.93*(h.y-.153)*(h.y-.153));
-    float visor=1.-smoothstep(-.024,.029,bezel);
-    material=vec3(.093,.101,.116)*sky;
-    float vent=piping(h.y+.408-.164*abs(h.x),.039)*piping(h.x,.468)*step(h.z,0.);
-    material*=1.-.708*vent;
-    float strip=piping(h.y-.367+.107*h.x+.124*h.x*h.x,.036);
-    vec3 shield=vec3(.023,.031,.042)+reflected*(.039+.05*sheen);
-    shield+=vec3(.069,.085,.106)*strip;
-    material=mix(material,shield,visor);
-    material*=1.-.57*piping(bezel,.046);
-    material+=vec3(.105,.121,.138)*piping(bezel-.059,.018)*smoothstep(.102,.387,h.y);
-    float hinge=length(h.zy-vec2(.124,.157));
-    material+=vec3(.114)*piping(hinge-.064,.035);
-    material+=vec3(.077,.092,.113)*sheen*sheen;
+    vec3 h=(q-vec3(-.345+cabinMotion.z,1.062,.232+cabinMotion.w))/vec3(${driverKit.crown.join(",")});
+    material=driverHelmet(h,sky,sheen,reflected);
   }else if(shape==4||shape==11||shape==13){
-    material=vec3(.066,.077,.089)*sky;
+    material=vec3(${driverKit.suit.join(",")})*sky;
     if(shape==4){
       float strap=piping(abs(n.x)-.514-.121*n.y,.107)*smoothstep(.32,.68,-n.z);
       material+=vec3(.064,.067,.073)*strap;
@@ -319,7 +332,7 @@ vec3 cabinView(vec3 p,vec3 view,vec3 reflected,float shade){
       // Stitched knuckles and three creases separating the fingers.
       float seam=piping(n.x-.32+.152*n.y*n.y,.061);
       float folds=piping(min(abs(n.y),abs(abs(n.y)-.331)),.048);
-      material=vec3(.105,.114,.122)*(.898+.232*seam-.321*folds);
+      material=vec3(${driverKit.glove.join(",")})*(.898+.232*seam-.321*folds);
     }
     material+=vec3(.039,.042,.047)*sheen;
   }else if(shape==6||shape==8){

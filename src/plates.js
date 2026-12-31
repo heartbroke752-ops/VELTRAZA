@@ -1,15 +1,10 @@
 // VELTRAZA photo gallery: original road-car identities replaced with our own fictional lineup.
 import {asset} from './asset.js'
 export const plates=[
-  [2,'Starting Grid','Silverlake Run',.45],
-  [8,'VELTRAZA VORTEX R','Pinewood Forest',.40],
-  [5,'VELTRAZA APEX GT','Eagle Summit',.52],
-  [1,'VELTRAZA VORTEX R','Pinewood Forest',.53],
-  [3,'VELTRAZA APEX GT','Eagle Summit',.56],
-  [6,'VELTRAZA STRIKE 82','Eagle Summit',.50],
-  [7,'VELTRAZA VORTEX R','Pinecrest',.45],
-  [4,'VELTRAZA APEX GT','Eagle Summit',.57],
-  [9,'VELTRAZA VORTEX R','Eagle Summit',.51]
+  [2,'Fontana Centrale','Milano',.50],
+  [1,'Milan Cathedral','Duomo',.45],
+  [3,'Monte Verde','San Luca',.42],
+  [4,'Milano','Duomo',.50]
 ]
 const key='veltraza-gallery-plates'
 export function showPlates(loader){

@@ -242,6 +242,7 @@ test('Throttle, side looks and paused state never leak across a menu change',()=
 })
 test('Time trial rules, leaving the trial and the finish menu remain functional',async()=>{
   const a=app(),s=a.state,m=a.menu
+  m.eventsEnabled=true
   await a.trial.prepare(0,true)
   a.action('pause')
   await m.act('trial');await m.act('trialNow')
@@ -509,6 +510,7 @@ test('Every scenic start opens a real point on the uninterrupted road and preser
 
 test('The race grid, event locks, standings and transition to free drive work with the real physics state',async()=>{
   const a=app(),s=a.state,m=a.menu,h=a.hud
+  m.eventsEnabled=true
   key('Escape')
   const rows=()=>[...document.querySelectorAll('.places tbody tr')]
   assert(m.root.querySelector('[data-action="race"]'))
@@ -653,4 +655,19 @@ test('The puncture indicator locates all four corners, separates the warning fro
   h.update(s,426,60)
   assert.equal(button.hidden,true)
   assert.equal(button.hasAttribute('aria-label'),false)
+})
+
+test('Early access locks private drive, race and trial for both menu and shortcuts',async()=>{
+  const a=app(),m=a.menu
+  a.action('pause')
+  for(const id of ['lobby','race','trial']){
+    const b=m.root.querySelector('[data-action="'+id+'"]')
+    assert.ok(b.hasAttribute('disabled')&&b.textContent.includes('Coming soon'))
+    assert.ok(!m.items.includes(b))
+    await m.act(id)
+    assert.equal(m.page,'pause')
+  }
+  for(const action of ['duo-join','trialNow','raceNow'])await m.act(action)
+  assert.equal(a.state.mode,'drive')
+  assert.equal(m.page,'pause')
 })

@@ -1,5 +1,5 @@
 // Browser and worker entries share one map, including legacy links.
-export const milan=typeof globalThis.location?.pathname==='string'||new URLSearchParams(globalThis.location?.search).get('map')==='milan'
+export const milan=import.meta.env?.PROD===true||typeof globalThis.location?.pathname==='string'||new URLSearchParams(globalThis.location?.search).get('map')==='milan'
 export const mapSuffix=milan?'-laguna-v1':''
 export const districts=['Duomo','Castello Sforzesco','Arco della Pace','Porta Nuova','CityLife','Navigli']
 export const sights=[

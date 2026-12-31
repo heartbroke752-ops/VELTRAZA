@@ -1,5 +1,6 @@
 // The motorcycle: one converted model (art/bike.py), drawn in place of the car.
 import * as T from 'three'
+import {driverKit,driverFinish} from './glazing.js'
 import {binary} from './asset.js'
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
@@ -32,6 +33,7 @@ void main(){
   gl_Position=projectionMatrix*(modelViewMatrix*vec4(position,1.));
 }`
 const fragmentShader=/*glsl*/`
+${driverFinish}
 uniform sampler2D map;
 uniform float textured,metal,rough,weave,wear;
 uniform vec3 tone;
@@ -68,6 +70,11 @@ void main(){
   vec3 mirror=textureLod(probe,reflect(-v,n),gloss*6.).rgb;
   vec3 f=mix(vec3(.04),base,shine)+(1.-gloss)*pow(1.-nv,5.)*.6;
   lit+=mirror*f*(1.-gloss*.7)+keyLight*shade*spec*(1.-gloss)*.6;
+  if(weave<-.5){
+    vec3 h=vLocal/vec3(${driverKit.crown.join(",")});
+    float rim=1.-nv;
+    lit=driverHelmet(h,.52+.47*sat(.28+n.y),rim*rim,mirror)+keyLight*shade*spec*.24;
+  }
   // A low alpha tag marks body pixels for the temporal filter.
   gl_FragColor=vec4(aerial(lit,vWorld),.04);
 }`
@@ -82,12 +89,13 @@ export async function loadBike(u,lib){
   const size=new DataView(buf).getUint32(0,true)
   const head=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,size)))
   const textures=new Map()
-  for(const {tex} of head.parts)if(tex&&!textures.has(tex)){
+  const files=[...new Set(head.parts.map(p=>p.tex).filter(Boolean))]
+  await Promise.all(files.map(async tex=>{
     const blob=new Blob([await (await file('./models/'+tex)).arrayBuffer()],{type:'image/webp'})
     const map=new T.Texture(await createImageBitmap(blob))
     map.flipY=false;map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=8;map.needsUpdate=true
     textures.set(tex,map)
-  }
+  }))
   return new Bike(u,lib,head,buf,4+size,textures)
 }
 class Bike extends T.Group{
@@ -177,11 +185,10 @@ const HIP=new T.Vector3(0,.87,.27),DOWN=new T.Vector3(0,1,0)
 class Rider extends T.Group{
   constructor(paint){
     super()
-    const leather=paint(new T.Vector3(.085,.09,.1),.1,.5)
-    const panel=paint(new T.Vector3(.16,.66,.08),.15,.4)
+    const leather=paint(new T.Vector3(...driverKit.suit),.1,.5)
+    const panel=paint(new T.Vector3(...driverKit.glove),.15,.4)
     const black=paint(new T.Vector3(.04,.04,.045),.2,.6)
-    const shell=paint(new T.Vector3(.07,.08,.09),.35,.08)
-    const visor=paint(new T.Vector3(.015,.018,.025),.9,.03)
+    const shell=paint(new T.Vector3(.093,.101,.116),.35,.08,null,-1)
     this.upper=new T.Group()
     this.add(this.upper)
     const at=p=>new T.Vector3(...p).sub(HIP)
@@ -201,16 +208,20 @@ class Rider extends T.Group{
     }
     const ball=(parent,p,r,material)=>add(parent,new T.SphereGeometry(r,20,14),material,at(p))
     // Back, shoulders and chest, crouched over the tank.
-    limb(this.upper,[0,.91,.24],[0,1.06,.11],.108,leather,1.15)
-    limb(this.upper,[0,1.04,.125],[0,1.17,.01],.125,leather,1.35)
-    limb(this.upper,[-.13,1.2,-.04],[.13,1.2,-.04],.095,leather)
-    limb(this.upper,[0,1.09,.245],[0,1.21,.135],.02,panel,1.8)
+    const torso=ball(this.upper,[0,1.05,.116],1,leather)
+    torso.scale.set(...driverKit.chest)
+    torso.rotation.x=-.7
+    for(const sign of [-1,1]){
+      limb(this.upper,[sign*.105,.944,.285],[sign*.116,1.206,.038],.014,panel)
+    }
     this.tuck=this.hang=this.twist=0
     this.arms=[];this.legs=[]
     limb(this.upper,[0,1.22,-.07],[0,1.3,-.15],.055,black)
-    ball(this.upper,[0,1.37,-.2],.135,shell).scale.set(1,.98,1.1)
-    ball(this.upper,[0,1.365,-.262],.1,visor).scale.set(1.12,.62,.92)
-    limb(this.upper,[0,1.49,-.24],[0,1.47,-.11],.018,panel)
+    for(const part of ['crown','chin']){
+      const g=new T.SphereGeometry(1,32,20).scale(...driverKit[part])
+      if(part==='chin')g.translate(...driverKit.offset.map(v=>-v))
+      add(this.upper,g,shell,at([0,1.37,-.2]))
+    }
     ball(this,[0,.87,.27],.13,leather).scale.set(1.2,.82,1)
     for(const s of [-1,1]){
       // Arms reach to the grips.
@@ -219,7 +230,7 @@ class Rider extends T.Group{
         top:limb(this,shoulder,elbow,.058,leather),fore:limb(this,elbow,wrist,.043,leather),
         joint:ball(this,elbow,.062,panel)}
       // The glove turns with the grip it holds.
-      arm.hand=add(this,new T.BoxGeometry(.085,.058,.085),black,at([s*.315,.875,-.365]))
+      arm.hand=add(this,new T.SphereGeometry(1,14,10).scale(.046,.038,.062),panel,at([s*.315,.875,-.365]))
       add(arm.hand,new T.BoxGeometry(.088,.022,.05),panel,new T.Vector3(0,.038,.012))
       this.arms.push(arm)
       // Knees grip the tank and boots rest on the pegs.
