@@ -1,5 +1,5 @@
 import {exploring,avenueAt} from './city-route.js'
-import {cityContact} from './city-contact.js'
+import {cityContact,turnAtShore} from './city-contact.js'
 import {climate} from './climate.js'
 import {stepCoat} from './patina.js'
 import {RailHistory} from './rails.js'
@@ -102,7 +102,7 @@ export class Drive {
     // Search backwards, never skip metres of the timed course. Stay in
     // the forward lane and clear both wrecks and following traffic.
     // A driver heading back stays facing that way, in that side's lane.
-    const back=!this.racing&&!this.competing&&Math.cos(this.yaw)<0
+    const back=exploring(this)&&(this.d<10||this.d>LENGTH-10)?this.d>LENGTH-10:!this.racing&&!this.competing&&Math.cos(this.yaw)<0
     const l=(exploring(this)?avenueAt(this.l):0)+(this.pair?.host?-1.786:1.786)*(back?-1:1)
     let d=this.d
     for(let i=0;i<21;i++){
@@ -246,6 +246,7 @@ export class Drive {
     this.scrape*=exp(-dt*9.71)
     this.grinding=clamp(this.grinding+(this.scrape>.33?1.31:-2.42)*dt,0,1)
     if(this.wrecked)this.wreckTime+=dt
+    if(exploring(this))turnAtShore(this)
     const count=subdivisions(this,dt)
     const h=dt/count
     for(let i=0;i<count;i++){
@@ -256,7 +257,7 @@ export class Drive {
         if(abs(other.d-this.d)>5.49)break
         if(!other.finished&&(!other.remote||this.pair?.solid))vehicleContact(this,other)
       }
-      if(exploring(this))cityContact(this)
+      if(exploring(this)){cityContact(this);turnAtShore(this)}
       else barrierContact(this)
       this.lat=this.vel*sin(this.yaw)+this.sideVel*cos(this.yaw)
       suspension(this,h)

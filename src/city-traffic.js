@@ -1,6 +1,7 @@
-import {avenue,blockLength,firstJunction,lastJunction} from './city-route.js'
+import {avenue,avenues,blockLength,firstJunction,lastJunction} from './city-route.js'
 import {clamp,curve,heading,random,LENGTH} from './route.js'
 
+const lanes=avenues.flatMap(a=>a===avenue?[a+2]:a===-avenue?[a-2]:[a-2,a+2])
 const {abs,min,max,sin,cos,PI,sqrt}=Math
 const wrap=(v,n)=>((v%n)+n)%n
 // Adjacent intersections have offset cycles. Each row gives its three
@@ -63,12 +64,12 @@ function maintain(s,create){
   const list=s.traffic
   for(let i=list.length-1;i>=0;i--){
     const t=list[i]
-    if(!t.active||abs((t.loop!=null?t.loop+80:t.d)-s.d)>460||t.d< -60||t.d>LENGTH+60){
+    if(!t.active||(t.loop==null?abs(t.l-s.l)>260:abs(s.l)>350)||abs((t.loop!=null?t.loop+80:t.d)-s.d)>460||t.d<2||t.d>LENGTH-2){
       t.active=false;list.splice(i,1)
     }
   }
   for(let j=firstJunction;j<lastJunction;j+=blockLength){
-    if(abs(j+80-s.d)>391||list.some(t=>t.loop===j))continue
+    if(abs(s.l)>310||abs(j+80-s.d)>391||list.some(t=>t.loop===j))continue
     const rng=random(93019+j)
     const count=5+Math.floor(rng()*3)
     for(let i=0;i<count;i++){
@@ -79,8 +80,9 @@ function maintain(s,create){
       if(Math.hypot(t.d-s.d,t.l-s.l)>10)list.push(t)
     }
   }
-  for(const lane of [-avenue-2,-2,2,avenue+2]){
-    const sign=Math.sign(lane)
+  for(const lane of lanes){
+    if(abs(lane-s.l)>225)continue
+    const sign=avenues.includes(lane-2)?1:-1
     let low=Infinity,high=-Infinity
     for(const t of list)if(t.lane===lane){
       low=min(low,t.d);high=max(high,t.d)
@@ -89,7 +91,7 @@ function maintain(s,create){
     function spawn(d){
       const j=firstJunction+Math.round((d-firstJunction)/blockLength)*blockLength
       if(abs(d-j)<14)d=j-sign*14
-      if(abs(d-s.d)<17||d< -40||d>LENGTH+40)return
+      if(abs(d-s.d)<17||d<3||d>LENGTH-3)return
       const t=create(rng,d,sign)
       t.lane=t.l=lane;t.desired=10+rng()*3.6;t.speed=0
       list.push(t)
@@ -99,12 +101,12 @@ function maintain(s,create){
       spawn(low)
     }
     // Refill both ends so fast players never outrun the stream.
-    while(low>s.d-315&&low>35){
-      low=max(-40,low-82-rng()*45)
+    while(low>s.d-315&&low>80){
+      low=max(5,low-82-rng()*45)
       spawn(low)
     }
-    while(high<s.d+315&&high<LENGTH-35){
-      high=min(LENGTH+40,high+82+rng()*45)
+    while(high<s.d+315&&high<LENGTH-80){
+      high=min(LENGTH-5,high+82+rng()*45)
       spawn(high)
     }
   }
@@ -158,6 +160,7 @@ export function updateCity(s,dt,create){
         locate(t)
       }else{
         t.d+=travel*t.sign/(1-t.l*curve(t.d))
+        if(t.d<4||t.d>LENGTH-4){t.active=false;continue}
         t.l+=(t.lane-t.l)*min(1,dt*2);t.yaw*=max(0,1-dt*3)
       }
       const da=heading(t.d)+t.yaw+(t.sign<0?PI:0)-old

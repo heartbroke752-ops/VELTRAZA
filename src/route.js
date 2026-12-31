@@ -99,7 +99,8 @@ function buildPath(){
     A[i]=sampleSpline(nodes,d,gi)
     Y[i]=sampleSpline(elevation,d,hi)+1.55*Math.sin(.019*d+.16)+.8*Math.sin(.0083*d+.51)+.117*Math.sin(d*.047)
     if(milan){
-      A[i]=.39*Math.sin(d*.0045)+.122*Math.sin(d*.011)+.043*Math.sin(d*.018)
+      // Keep the inside shoreline regular even at the tightest bend.
+      A[i]=.28*Math.sin(d*.0016)+.043*Math.sin(d*.0045)
       Y[i]=3
     }
     if(i>0){

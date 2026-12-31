@@ -59,10 +59,10 @@ test('Private drive frames permit Milan side streets and bound invalid positions
   const s=new Drive()
   s.pair=new RoadPair(0);s.reset(780,'pair')
   const prefs={paints:[0,0,0],designs:[[0,0,0],[0,0,0],[0,0,0]]}
-  for(const l of [-96,-50,0,50,96,160]){
+  for(const l of [-618,-96,-50,0,50,96,160,570,624,626]){
     s.l=l
     const frame=s.pair.frame(s,prefs,1000,false)
-    if(l>101)assert.equal(readFrame(frame),null)
+    if(l>625)assert.equal(readFrame(frame),null)
     else assert.equal(readFrame(frame).l,l)
   }
 })
@@ -82,4 +82,44 @@ test('continuous Milan map projects every avenue onto the correct route distance
   for(let d=0;d<LENGTH-120;d+=137){
     for(const l of [-96,0,96])assert.ok(Math.abs(nearest(...project(d,l))-d)<=4)
   }
+})
+
+test('nine avenues and both shorelines span 30 square kilometres without folded bends',async()=>{
+  const {shore,avenues}=await import('../src/city-route.js')
+  const {curve}=await import('../src/route.js')
+  const {project,nearest}=await import('../src/atlas.js')
+  assert.equal(2*shore*LENGTH,30e6)
+  assert.equal(avenues.length,9)
+  for(let d=0;d<LENGTH;d++)assert.ok(Math.abs(curve(d)*shore)<.5)
+  for(let d=0;d<LENGTH-120;d+=173)for(const l of [-shore,shore])assert.ok(Math.abs(nearest(...project(d,l))-d)<4)
+})
+
+test('free drives turn inland at either end while timed events still finish',()=>{
+  for(const end of [true,false]){
+    const s=new Drive()
+    s.freeDrive=true;s.trafficEnabled=false;s.reset(end?LENGTH-.1:.1)
+    s.l=570;s.vel=12;s.yaw=s.camYaw=end?0:Math.PI
+    for(let i=0;i<75;i++)s.tick()
+    assert.ok(!s.finished&&s.d>9&&s.d<LENGTH-9)
+    assert.equal(Math.cos(s.yaw)<0,end)
+  }
+  const t=new Drive()
+  t.reset(LENGTH-.05,'trial');t.vel=15;t.tick()
+  assert.ok(t.finished)
+})
+
+test('sidewalks allow driving while poles, signals and canal rails block the car',async()=>{
+  const {cityContact}=await import('../src/city-contact.js')
+  const s=new Drive()
+  s.trafficEnabled=false;s.reset(600)
+  s.l=6.2;cityContact(s)
+  assert.equal(s.l,6.2)
+  for(const [d,l] of [[609,5.75],[32,5.3],[32.4,-5.6],[89,102.3]]){
+    s.d=d;s.l=l;s.vel=5;s.yaw=0;s.sideVel=0
+    cityContact(s)
+    assert.ok(s.vel<1,'post at '+d)
+  }
+  s.d=20100;s.l=-7.2;s.yaw=-Math.PI/2;s.vel=5
+  cityContact(s)
+  assert.ok(s.l> -6&&s.vel<1)
 })

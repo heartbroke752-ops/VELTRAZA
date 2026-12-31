@@ -1,5 +1,5 @@
 import {roadPoint,heading,LENGTH,sections,clamp} from './route.js'
-import {avenue,firstJunction,lastJunction,blockLength,sights} from './city-route.js'
+import {avenues,coast,shore,firstJunction,lastJunction,blockLength,sights} from './city-route.js'
 import {clampMark} from './world-map.js'
 
 // Rotate the actual road survey into landscape orientation, without folding it.
@@ -24,7 +24,7 @@ export function atlasMarkup(menu,bookmark,event){
   const flag=!event&&menu.markAt()!=null
   return '<canvas id="routeMap" aria-label="Milan street map"></canvas>'+
     '<header><b>MILANO</b><span>'+sections[Math.min(5,Math.floor(menu.app.state.d/4000))].name+'</span></header>'+
-    '<aside>'+(!event?'<details><summary>Locations</summary><nav>'+button('lookouts','Scenic starts')+sections.map((v,i)=>button('sector-'+i,v.name)).join('')+(bookmark?button('bookmark','Saved drive'):'')+'</nav></details>':'')+button('back','Close ×')+'</aside>'+
+    '<aside>'+(!event?'<details><summary>Locations</summary><nav>'+button('beach','Lido beach')+button('lookouts','Scenic starts')+sections.map((v,i)=>button('sector-'+i,v.name)).join('')+(bookmark?button('bookmark','Saved drive'):'')+'</nav></details>':'')+button('back','Close ×')+'</aside>'+
     '<section><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="homeMap" aria-label="Center on car">◎</button></section>'+
     '<footer><span id="mapStatus"></span>'+(flag?button('mapGo','Drive there')+button('mapJump','Jump there')+button('mapClear','Clear'):'')+'</footer>'
 }
@@ -57,10 +57,20 @@ export function bindAtlas(menu,canvas){
       for(let d=a+10;d<b;d+=10)p.lineTo(...project(d,l))
       p.lineTo(...project(b,l))
     }
-    for(const l of [-avenue,0,avenue])line(l?path:main,lo,hi,l)
+    for(const l of avenues)line(l?path:main,lo,hi,l)
     for(let j=firstJunction;j<=lastJunction;j+=blockLength){
       if(j<lo||j>hi)continue
-      path.moveTo(...project(j,-avenue));path.lineTo(...project(j,avenue))
+      path.moveTo(...project(j,-coast));path.lineTo(...project(j,coast))
+    }
+    // Draw the beaches and open sea beneath the road network.
+    for(const side of [-1,1]){
+      for(const [edge,outer,color] of [[shore,shore+range*1.5,'#123b51'],[582,shore,'#a5926a'],[coast+7,582,'#566764']]){
+        ctx.beginPath()
+        for(let d=lo;d<hi;d+=20)ctx.lineTo(...project(d,side*edge))
+        ctx.lineTo(...project(hi,side*edge))
+        for(let d=hi;d>lo;d-=20)ctx.lineTo(...project(d,side*outer))
+        ctx.lineTo(...project(lo,side*outer));ctx.closePath();ctx.fillStyle=color;ctx.fill()
+      }
     }
     // Stylised building footprints follow each block's tangent.
     if(k>.32)for(let d=lo;d<hi;d+=20){
@@ -71,6 +81,9 @@ export function bindAtlas(menu,canvas){
         const v=(d/10+i*7+side*3+8)%11
         ctx.fillStyle=i===2?'#263e39':v<4?'#3e494e':'#343e44'
         ctx.fillRect(side*(12+i*19),-8,side*(13+v%5),16)
+      }
+      for(const side of [-1,1])for(const l of [216,276,378,436,538]){
+        ctx.fillStyle='#404d50';ctx.fillRect(side*l,-8,side*16,16)
       }
       ctx.restore()
     }
@@ -95,6 +108,10 @@ export function bindAtlas(menu,canvas){
       ctx.font='bold 12px Arial';ctx.textAlign='center'
       ctx.lineWidth=4;ctx.strokeStyle='#10171d';ctx.strokeText(name,a,b)
       ctx.fillStyle=color;ctx.fillText(name,a,b)
+    }
+    for(const side of [-1,1]){
+      const [u,v]=screen(mid,side*604)
+      label(u,v,'L I D O   B E A C H','#fff8da')
     }
     for(const [d,name] of sights){
       const [a,b]=screen(d,-38)
@@ -157,7 +174,7 @@ export function bindAtlas(menu,canvas){
     if(!moved&&!event){
       const d=nearest((e.clientX-x)/k,(e.clientY-y)/k)
       const [a,b]=screen(d,0)
-      if(Math.hypot(a-e.clientX,b-e.clientY)>k*(avenue+15)+12)return
+      if(Math.hypot(a-e.clientX,b-e.clientY)>k*(shore+15)+12)return
       menu.mark=d
       menu.placed()
     }

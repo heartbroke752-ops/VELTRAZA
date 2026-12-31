@@ -493,6 +493,12 @@ export class Menu {
     if(event&&(name.startsWith('site-')||name.startsWith('sector-')||['siteNow','travelNow','bookmarkNow','race','raceNow','lookouts','trialNow'].includes(name)))return
     if(s.competing&&['trial','endTrial','endTrialNow'].includes(name))return
     if(!s.competing&&['endRace','endRaceNow','standings'].includes(name))return
+    if(name==='beach'&&milan&&this.page==='route'&&!event&&!s.pair){
+      app.restart(320,'drive')
+      s.l=588;s.yaw=s.camYaw=1.15
+      s.cityStream=false;s.updateTraffic(0)
+      return
+    }
     if(name==='mapGo'||name==='mapJump'||name==='mapClear'){
       if(event||s.pair||this.page!=='route')return
       const flag=this.markAt()

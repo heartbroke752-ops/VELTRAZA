@@ -1,4 +1,4 @@
-import {avenue,junction} from './city-route.js'
+import {avenues,junction} from './city-route.js'
 import * as T from 'three'
 import {creekMesh,joinCreek} from './creek.js'
 import {railKind} from './rails.js'
@@ -216,15 +216,17 @@ export function roadData(start,city=false){
   const b=new Batch(),hill=new Batch(),road=new Batch(),sig=new Batch()
   b.contour=[]
   if(city){
-    // Three flat avenues. Cross streets stop at their edges, sharing the
+    if(start<0||start>=LENGTH)return []
+    // Nine flat avenues. Cross streets stop at their edges, sharing the
     // existing asphalt, headlamp and puddle shader without overlapping it.
     const cuts=[-4.585,-3.96,-2.36,0,2.36,3.96,4.585]
-    for(const offset of [-avenue,0,avenue]){
+    for(const offset of avenues){
       strip(road,cuts,start,end,2,(d,l)=>roadPoint(d,l+offset))
     }
     const j=junction(start+40)
     if(j>=start&&j<end){
-      for(const offset of [-avenue,0]){
+      for(let n=1;n<avenues.length;n++){
+        const offset=avenues[n-1],avenue=avenues[n]-offset
         for(let i=0;i<=24;i++){
           const l=offset+4.585+(avenue-9.17)*i/24
           for(let k=-3;k<=3;k++){

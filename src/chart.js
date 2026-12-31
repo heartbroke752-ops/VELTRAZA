@@ -1,4 +1,4 @@
-import {milan,sights,avenue,junction} from './city-route.js'
+import {milan,sights,avenues,coast,junction} from './city-route.js'
 import {CHUNK,roadPoint,groundPoint,creekWidth,creeks,bridges,tunnels,ranges} from './route.js'
 import {cuts} from './scatter.js'
 
@@ -114,7 +114,7 @@ export class Chart{
       c.lineCap='butt'
       c.strokeStyle='#e5ecf6d9';c.lineWidth=3.6/scale
       c.beginPath()
-      for(const side of [-avenue,avenue]){
+      for(const side of avenues)if(side){
         for(let at=Math.max(0,lo*CHUNK);at<=Math.min(24000,hi*CHUNK);at+=10){
           const point=roadPoint(at,side)
           if(at===Math.max(0,lo*CHUNK))c.moveTo(point.x,point.z)
@@ -127,7 +127,7 @@ export class Chart{
       for(let k=lo;k<=hi;k++){
         const at=k*CHUNK+40
         if(junction(at)!==at)continue
-        const p=roadPoint(at,-avenue),q=roadPoint(at,avenue)
+        const p=roadPoint(at,-coast),q=roadPoint(at,coast)
         c.moveTo(p.x,p.z);c.lineTo(q.x,q.z)
       }
       c.stroke()

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {avenue,blockLength,firstJunction,lastJunction,junction} from './city-route.js'
+import {avenues,coast,blockLength,firstJunction,lastJunction,junction} from './city-route.js'
 import {roadPoint,heading,clamp,random} from './route.js'
 import {light,phase} from './city-traffic.js'
 
@@ -90,13 +90,13 @@ export class StreetLife{
     for(const mesh of this.pools)mesh.count=0
     const time=s.time
     if(!s.racing&&!s.competing){
-      for(const lane of [-avenue,0,avenue]){
+      for(const lane of avenues){
         if(abs(lane-s.l)>152)continue
         for(let j=junction(s.d)-blockLength;j<=s.d+170;j+=blockLength){
           if(j<firstJunction||j>lastJunction||Math.hypot(j-s.d,lane-s.l)>170)continue
           for(const dir of [-1,1]){
             this.signal(j,lane,dir,false,time)
-            if(lane*dir>=0)this.signal(j,lane,dir,true,time)
+            if(lane*dir> -coast)this.signal(j,lane,dir,true,time)
             if(Math.hypot(j-s.d,lane-s.l)>86)continue
             const t=phase(j,time),walk=clamp((t-36.5)/8.4,0,1)
             const cycle=Math.floor((time+4-(j-firstJunction)/blockLength*7)/48)

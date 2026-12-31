@@ -18,6 +18,12 @@ export const sights=[
 // simulation. Keep all map, geometry and collision queries on this grid.
 export const avenue=96,blockLength=160,firstJunction=40,lastJunction=23880
 export const junction=d=>Math.max(firstJunction,Math.min(lastJunction,firstJunction+blockLength*Math.round((d-firstJunction)/blockLength)))
-export const avenueAt=l=>Math.sign(l)*Math.min(1,Math.round(Math.abs(l)/avenue))*avenue
+// Symmetrical offsets cancel bend area. 24 km × 1.25 km = 30 km².
+export const shore=625,coast=570,avenues=[-coast,-410,-250,-avenue,0,avenue,250,410,coast]
+export function avenueAt(l){
+  let nearest=0
+  for(const a of avenues)if(Math.abs(l-a)<Math.abs(l-nearest))nearest=a
+  return nearest
+}
 export const streetDistance=(d,l)=>Math.min(Math.abs(l-avenueAt(l)),Math.abs(d-junction(d)))
 export const exploring=s=>milan&&(s.mode==='drive'||s.mode==='pair')

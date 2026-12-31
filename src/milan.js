@@ -3,7 +3,7 @@ import {common} from './light.js'
 import {Batch} from './road.js'
 import {CHUNK,roadPoint,heading,random,stageAt} from './route.js'
 import {facades} from './milan-detail.js'
-import {sights,avenue,junction} from './city-route.js'
+import {sights,avenue,junction,coast,shore,avenues} from './city-route.js'
 
 // The block shares materials and textures across all visible streets.
 export function cityMaterial(uniforms){
@@ -57,10 +57,19 @@ export function cityMaterial(uniforms){
         c*=.81+.18*sin(y*3.3);
         if(fract(x*.68)<.05||abs(y-2.14)<.044)c=vec3(.06,.05,.044);
         if(y>2.2)glow=.12+dusk*.43;
+      }else if(kind>7.5){
+        c=mix(vec3(.034,.37,.39),vec3(.9,.97,.94),smoothstep(.1,.9,sin(P.x*2.+P.z*.6+clock*2.)*.42+.5));
+      }else if(kind>6.5){
+        c*=.81+.26*hash21(floor(P.xz*28.))+.065*sin(P.z*2.+sin(P.x*3.));
       }else if(kind>3.5&&kind<4.5){
         float wave=sin(P.z*8.+clock*1.4+sin(P.x*3.))+sin(P.x*13.+clock);
         c+=vec3(.055,.09,.11)*wave;
         c+=mist*.22;
+        if(y<-.12){
+          float glint=pow(max(0.,dot(reflect(normalize(P-cameraPosition),normalize(vec3(.057*wave,1.,.04*sin(P.z*2.+clock)))),sun)),85.);
+          c=mix(vec3(.019,.33,.38),vec3(.012,.14,.25),smoothstep(0.,130.,length(P-cameraPosition)))+wave*.026;
+          glow+=glint*1.4;
+        }
       }
       float sh=surfaceLight(P,n);
       float noise=hash21(floor(P.xz*7.+P.y*13.));
@@ -114,12 +123,43 @@ export function cityBlock(start,material,forest){
   for(const side of [-1,1]){
     const water=canal&&side===-1
     for(let d=start;d<start+CHUNK;d+=2){
+      // Long flat surfaces need fewer samples than the asphalt mesh.
+      // Stop every run at a crosswalk or a chunk boundary.
+      const local=d-start,hasJ=junction(start+40)===start+40
+      const begin=hasJ&&local>=46?46:hasJ&&local>=34?34:0
+      const end=hasJ&&local<34?34:hasJ&&local<46?46:80
+      const span=Math.min(8,end-local)
       const band=(x,x2,y,color,kind=0)=>{
+        if((local-begin)%8)return
         const v=(dz,u)=>roadPoint(d+dz,u*side,y)
-        b.face(v(0,x),v(0,x2),v(2,x2),v(2,x),color,kind)
+        b.face(v(0,x),v(0,x2),v(span,x2),v(span,x),color,kind)
       }
       const junctionGap=Math.abs(d+1-junction(d+1))
-      band(avenue+4.58,avenue+85,.065,stone,5)
+      // The continuous subgrade and curb risers seal every street edge.
+      band(0,shore,-.075,stone)
+      if((local-begin)%8===0)for(const lane of [0,avenue,250,410,coast]){
+        for(const edge of [-1,1]){
+          if(!lane&&edge<0||junctionGap<6&&(lane!==coast||edge<0))continue
+          const x=side*(lane+edge*4.585)
+          const p=(z,y)=>roadPoint(d+z,x,y)
+          b.face(p(0,-.081),p(span,-.081),p(span,.086),p(0,.086),chalk)
+        }
+      }
+      band(coast+4.58,582,.065,stone,5)
+      band(582,616,.01,[.91,.72,.43],7)
+      band(616,shore,.01,[.64,.47,.27],7)
+      if(local%8===0){
+        const surf=(z,l,h)=>roadPoint(d+z,side*l,h)
+        b.face(surf(0,shore,.01),surf(0,shore+2,-.22),surf(8,shore+2,-.22),surf(8,shore,.01),chalk,8)
+      }
+      if(junctionGap>=6){
+        for(let n=6;n<avenues.length;n++){
+          const a=avenues[n-1],z=avenues[n]
+          band(a+4.58,a+11,.065,stone,5)
+          band(a+11,z-11,.025,[.19,.32,.108])
+          band(z-11,z-4.58,.065,stone,5)
+        }
+      }
       if(junctionGap<6)continue
       band(4.58,water?7.8:avenue-4.58,.065,[.57,.515,.445],5)
       band(4.58,4.86,.085,chalk)
@@ -127,7 +167,7 @@ export function cityBlock(start,material,forest){
       band(avenue+4.58,avenue+4.87,.085,chalk)
       if(water){band(7.8,22,.025,[.025,.18,.189],4);band(22,avenue-4.58,.065,stone,5)}
       const {box}=frame(d+1,side*4.72)
-      box(0,-.12,0,.28,.23,2.04,chalk)
+
       if(water){
         if(junctionGap<8)continue
         box(-2.8,.08,0,.13,1,.15,iron)
@@ -182,13 +222,29 @@ export function cityBlock(start,material,forest){
         shop.box(0,13.98,0,27.65,.43,span+.4,chalk)
       }
       if(gap>=20)house(avenue+22,-1,false)
-      else if(d>junction(d)){
-        // Buildings across the T-junction make the end of each street clear.
-        const end=frame(junction(d),side*(avenue+22))
-        end.box(0,0,0,16,17.43,39,walls[zone],1)
-        end.box(0,17.43,0,16.8,.49,39.3,chalk)
-        end.box(-side*9,0,0,.27,3.1,4.6,glass)
-        for(let k=-2;k<=2;k++)end.box(-side*9.18,1.62,k*.83,.13,.28,.6,chalk)
+      // Waterfront residences, gardens and striped beach parasols.
+      if(gap>=28&&d%40===10){
+        for(const lane of [250,410,coast]){
+          const block=frame(d,side*(lane-32))
+          const height=5+((d+lane)%17)
+          block.box(0,0,0,32,height,27,walls[(d+lane)%walls.length],1)
+          block.box(0,height,0,33,.55,28,terracotta)
+          if(lane!==coast){
+            const villa=frame(d,side*(lane+27))
+            villa.box(0,0,0,24,9,26,chalk,1)
+            villa.box(0,9,0,25,.61,27,brick)
+          }
+        }
+      }
+      if(d%80===30){
+        for(const lane of [186,337,493])frame(d,side*lane).tree(0,0,0,1.45)
+        for(let i=0;i<3;i++){
+          const tent=frame(d+i*7,side*599)
+          tent.ring(0,0,0,.068,2.35,.068,chalk,6)
+          tent.ring(0,2.16,0,1.83,.61,0,i===1?chalk:brick,10)
+          tent.box(side*2,.17,0,1,.14,2.2,chalk)
+          tent.box(side*2,.32,-.78,1,.25,.58,brick)
+        }
       }
       if(gap>=20){
         const verge=frame(d,side*(avenue+9))
@@ -361,7 +417,7 @@ export function cityBlock(start,material,forest){
       ring(0,25,9,4,8,0,brick,4)
     }
   }
-  if(start===24000){
+  if(start===23920){
     const {box}=frame(24000,0)
     for(const x of [-5.1,5.1])box(x,0,0,.41,6,.41,iron)
     box(0,5.3,0,10.65,.94,.39,iron)
@@ -375,4 +431,14 @@ export function cityBlock(start,material,forest){
   mesh.name='Milano '+start
   if(forest&&sites.length)forest.add(mesh,sites)
   return mesh
+}
+
+// A shared water plane continues beyond both ends and both beaches.
+export function ocean(material){
+  const b=new Batch(),p=(x,z)=>new T.Vector3(x,2.78,z)
+  b.face(p(-6000,4000),p(6000,4000),p(6000,-28000),p(-6000,-28000),glass,4)
+  const packet=b.packet(),geo=new T.BufferGeometry()
+  for(const key of ['position','normal','tone','uv'])geo.setAttribute(key,new T.BufferAttribute(packet[key],key==='uv'?2:3))
+  geo.setIndex(new T.BufferAttribute(packet.index,1))
+  return new T.Mesh(geo,material)
 }

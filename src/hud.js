@@ -144,7 +144,7 @@ export class HUD{
       text($('remain'),lengthLabel(exploring(s)?Math.hypot(dest-s.d,s.l):Math.abs(dest-s.d),this.imperial))
       if(exploring(s)){
         const avenue=avenueAt(s.l)
-        const street=Math.abs(s.l-avenue)>5?'Cross street':avenue>0?'East avenue':avenue<0?'West avenue':''
+        const street=Math.abs(s.l)>581?'Beach':Math.abs(s.l-avenue)>5?'Cross street':Math.abs(avenue)===570?'Seafront':avenue>0?'East avenue':avenue<0?'West avenue':''
         text($('place'),sections[section].name+(street?' · '+street:''))
       }
       const facing=Math.cos(s.yaw)<0?-1:1

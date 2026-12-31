@@ -166,6 +166,7 @@ export class Renderer {
       this.scene.add(cockpit.root,lampGlass.root)
       this.materials=surfaceMaterials(this.u)
       this.materials.city=city.cityMaterial(this.u)
+      this.scene.add(city.ocean(this.materials.city))
       this.u.sight.value=this.view.sight
     }else{
       const [villages,bridges,basin,cockpit,tunnels,funivia,stella,forte,wings,porto,ivy,sprigs,cascade,observatory,timing,understory,relief,strata,bankBeds,crinale,lampGlass,coast]=await Promise.all([
@@ -346,7 +347,7 @@ export class Renderer {
     }
     for(let i=c-rear;i<=c+road;i++)if(!this.chunks.has(i)){
       const g=corridor(i*CHUNK,this.materials,milan?roadData(i*CHUNK,true):this.landscape.get('road',i))
-      if(milan){
+      if(milan&&i>=0&&i*CHUNK<24000){
         const block=this.city(i*CHUNK,this.materials.city,this.cityTrees)
         g.userData.streetTrees=block.children
         g.add(block)
@@ -362,7 +363,7 @@ export class Renderer {
     for(const [i,g] of this.chunks){
       const offset=i*CHUNK-d
       g.visible=offset<ahead&&offset+CHUNK> -back
-      if(milan&&g.visible)for(const tree of g.userData.streetTrees)tree.visible=tree.userData.proxy||offset<62&&offset+CHUNK> -62
+      if(milan&&g.visible)for(const tree of g.userData.streetTrees||[])tree.visible=tree.userData.proxy||offset<62&&offset+CHUNK> -62
       const {panel,farCount,works,worksCount,bankDepth}=g.userData
       if(bankDepth)bankDepth.visible=g.visible&&offset>=-223&&offset<203
       const far=offset>71*this.view.verge||offset< -153*this.view.verge
