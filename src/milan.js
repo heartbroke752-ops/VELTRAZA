@@ -627,67 +627,62 @@ export function ocean(material){
 
 // Compressed landmark silhouettes fit the same setback as the piazzas.
 function monument(i,{box,ring,arch}){
-  const pale=[.85,.74,.54],umber=[.33,.19,.11],jade=[.078,.225,.17]
+  const limestone=[.82,.75,.62],copper=[.13,.29,.23],ochre=[.87,.72,.47],rose=[.62,.27,.16],concrete=[.56,.45,.36]
   if(i===8){
-    // Travertine arcades and a broken upper rim.
-    for(let f=0;f<3;f++){
-      const y=f*6
-      ring(0,y,0,21,.65,21,pale,24)
-      ring(0,y,0,18,6,18,umber,24)
-      for(let k=0;k<24;k++){
-        const a=k*tau/24,x=Math.sin(a),z=Math.cos(a)
-        const band=(r,h,w,t,color)=>box(r*x,y+h,r*z,w,t,1.7,color,0,-a)
-        band(20,0,1.42,5.6,pale)
-        band(20,3.55,2.04,.7,pale)
-        band(20,4.25,3.16,.62,pale)
-        band(20,4.87,5.55,1.14,pale)
-        band(20.58,5.72,5.7,.27,chalk)
-        if(f===2&&k<15)band(20,6,5.55,3+Math.sin(a)*1.8,pale)
-      }
+    // Milano Centrale: a long stone front, three great portals and iron halls.
+    box(0,0,4,40,17,18,limestone,1)
+    box(0,17,4,42,1.4,19,chalk)
+    box(0,18.4,4,26,6,14,limestone)
+    box(0,24.4,4,28,1.2,15,chalk)
+    for(const x of [-11,0,11]){
+      box(x,0,-5.2,7,9,.5,shade)
+      arch(x,9,-5.5,3.5,.9,chalk)
     }
+    for(const x of [-17.5,-5.5,5.5,17.5])ring(x,0,-6,.8,16,.7,chalk,10)
+    for(const x of [-19,19]){
+      box(x,17,-3,4,6,4,limestone)
+      ring(x,23,-3,2.4,3,0,stone,4)
+    }
+    for(const x of [-13,0,13])ring(x,18,20,7,6,0,iron,12)
   }else if(i===9){
-    ring(0,0,5,15,14,15,brick,24)
-    for(let k=0;k<7;k++)ring(0,14+k*1.1,5,15-k*1.75,1.1,13.25-k*1.75,stone,24)
-    for(let k=0;k<3;k++)box(0,k*.33,-14,27-k,.34,12-k,marble)
-    for(let k=0;k<8;k++){
-      const x=k*3.15-11
-      ring(x,1,-17,.81,10,.65,pale)
-      ring(x,10.6,-17,1,.68,1,marble)
+    // Sant'Ambrogio: gabled brick front, loggia arches and two unequal towers.
+    box(0,0,6,18,13,22,rose,1)
+    for(let k=0;k<6;k++)box(0,13+k*.9,6,18-k*3,.9,22,terracotta)
+    for(const x of [-6,0,6]){
+      box(x,0,-5.2,4,5,.4,shade)
+      arch(x,5,-5.4,2,.6,limestone)
+      box(x,8,-5.2,3,2.6,.4,shade)
+      arch(x,10.6,-5.4,1.5,.5,limestone)
     }
-    box(0,11.2,-14,26,1.7,9,chalk)
-    for(let k=0;k<9;k++)box(0,12.9+k*.46,-14,26-k*2.87,.47,9,terracotta)
-    box(0,.8,-10,6,8,.56,shade)
+    for(const [x,h] of [[-12.5,23],[12.5,31]]){
+      box(x,0,-1,6,h,6,rose)
+      for(let y=6;y<h;y+=6)box(x,y,-1,6.4,.4,6.4,limestone)
+      box(x,h-4,-4.1,2.4,2.6,.3,shade)
+      ring(x,h,-1,4.3,3.4,0,terracotta,4)
+    }
   }else if(i===10){
-    for(let k=0;k<8;k++){
-      const y=k*3.45,x=y*.105
-      ring(x,y,0,6,.56,6,marble,16)
-      ring(x+.19,y+.56,0,4.8,2.9,4.8,k?stone:chalk,16)
-      for(let j=0;j<16;j++){
-        const a=j*tau/16
-        ring(x+.19+5.54*Math.sin(a),y+.56,5.54*Math.cos(a),.23,2.9,.2,marble,5)
-      }
+    // Torre Velasca: a slim shaft carrying its wider head on slanted struts.
+    box(0,0,0,13,48,13,concrete,1)
+    for(let y=4;y<48;y+=4)box(0,y,0,13.5,.3,13.5,limestone)
+    for(const x of [-7.4,-2.5,2.5,7.4])for(const z of [-7.4,7.4]){
+      for(let k=0;k<6;k++)box(x,42+k,z*(.9+k*.03),.55,1.2,.7,concrete)
     }
-    ring(3.1,27.6,0,6,.65,6,chalk,16)
-    ring(3.24,28.25,0,4.45,4,4.45,marble,16,1)
-    ring(3.5,32.25,0,4.83,.68,4.83,chalk,16)
+    box(0,48,0,17,19,17,concrete,1)
+    box(0,67,0,18,.8,18,limestone)
+    box(0,67.8,0,11,5,11,concrete,1)
+    ring(0,72.8,0,7,4,0,copper,4)
   }else{
-    box(0,0,0,26,18,37,marble)
-    for(let k=1;k<=8;k++)box(0,k*2,-18.6,26,.33,.4,jade)
-    for(const x of [-8,0,8]){
-      box(x,0,-18.9,4,7,.72,shade)
-      arch(x,7,-19.4,2.35,.46,jade)
-      box(x,0,-19.2,5,.43,.92,jade)
+    // La Scala: rusticated porch, columned upper floor, pediment and fly tower.
+    box(0,0,5,30,15,20,ochre,1)
+    box(0,15,5,31,.8,21,chalk)
+    box(0,0,-7,20,5.5,5,limestone)
+    for(const x of [-6.5,0,6.5]){
+      box(x,0,-9.6,3.6,3.2,.3,shade)
+      arch(x,3.2,-9.8,1.8,.5,chalk)
     }
-    ring(0,17,5,14,7,14,marble,8,1)
-    for(let k=0;k<9;k++){
-      const r=t=>14-11*(t/9)**1.7
-      ring(0,24+k*2,5,r(k),2,r(k+1),terracotta,8)
-      for(let j=0;j<8;j++)box(r(k)*Math.cos(j*tau/8),24+k*2,5+r(k)*Math.sin(j*tau/8),.58,2.12,.58,chalk)
-    }
-    ring(0,42,5,2.8,6,2,marble,8)
-    ring(0,48,5,2,4,0,gold,8)
-    box(-18,0,-13,7,39,7,marble,1)
-    for(let j=0;j<9;j++)box(-18,j*4.7,-13,7.4,.57,7.4,jade)
-    box(-18,39,-13,8.2,1.8,8.2,chalk)
+    for(const x of [-9,-5.4,-1.8,1.8,5.4,9])ring(x,5.5,-5.6,.55,7.5,.48,chalk,10)
+    for(let k=0;k<6;k++)box(0,13+k*.6,-5.4,20-k*3.3,.6,1.4,chalk)
+    box(0,15.8,8,20,5,12,ochre)
+    for(let k=0;k<4;k++)box(0,20.8+k*.9,8,21-k*5,.9,13,copper)
   }
 }

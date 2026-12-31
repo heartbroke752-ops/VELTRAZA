@@ -12,20 +12,20 @@ export const sights=[
   [3840,'CityLife','Three towers frame the western skyline.'],
   [4480,'San Siro','Red roof beams sit above the stadium’s spiral towers.'],
   [4960,'Naviglio Grande','Follow the canal and its arched footbridges.'],
-  [1440,'Colosseum','The oval amphitheatre stands on the right, beyond the crossing.'],
-  [2560,'Pantheon','Look left for the columned portico and the dome with an open oculus.'],
-  [3520,'Leaning Tower of Pisa','Follow the avenue to the tilted marble bell tower on the right.'],
-  [4160,'Cathedral of Santa Maria del Fiore','Look left for the terracotta dome and the striped bell tower.']
+  [1440,'Milano Centrale','The great stone station front and its arched halls stand on the right.'],
+  [2560,'Basilica di Sant’Ambrogio','Look left for the brick basilica and its two square bell towers.'],
+  [3520,'Torre Velasca','The tower that widens near the top rises on the right.'],
+  [4160,'Teatro alla Scala','Look left for the opera house with its arched porch.']
 ]
 
 export const cityLength=5760,spacing=1400
 // The five districts share a common street survey but have staggered shorelines.
 export const islands=[
-  {x:-2800,from:1920,to:4000,name:'San Luca'},
-  {x:-1400,from:640,to:5760,name:'Trastevere'},
+  {x:-2800,from:2880,to:5440,name:'San Luca'},
+  {x:-1400,from:640,to:5760,name:'Brera'},
   {x:0,from:0,to:cityLength,name:'Milano'},
-  {x:1400,from:0,to:5120,name:'Aventino'},
-  {x:2800,from:1760,to:4480,name:'Firenze'}
+  {x:1400,from:0,to:5120,name:'Porta Romana'},
+  {x:2800,from:1760,to:4480,name:'Isola'}
 ]
 export const islandAt=l=>islands[Math.max(0,Math.min(4,Math.round(l/spacing)+2))]
 export const sightIslands=[0,0,0,0,0,0,0,0,1400,-1400,-2800,2800]
@@ -65,7 +65,7 @@ export function bridge(j,left){
   if(left< -2800||right>2800||j<firstJunction||j>lastJunction)return false
   const a=islandAt(left),b=islandAt(right)
   if(parkLink(j,left))return true
-  if(left===-2800)return [1960,2280,2920,3560,3880].includes(j)
+  if(left===-2800)return [3080,3400,4040,4680,5000].includes(j)
   return j>=Math.max(a.from,b.from)+40&&j<Math.min(a.to,b.to)-40&&((j-firstJunction)/blockLength+left/spacing)%3===0
 }
 

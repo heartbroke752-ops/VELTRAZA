@@ -39,8 +39,8 @@ export function bindAtlas(menu,canvas){
     const base=Math.min(w/448,h/318)
     if(view.overview){
       const left=w<520?0:w<701?130:198
-      view.zoom=Math.min((w-left-35)/11200,(h-108)/7800)/base
-      view.center=[-550,-3140]
+      view.zoom=Math.min((w-left-35)/11600,(h-108)/7600)/base
+      view.center=[390,-3150]
       view.center[0]-=left/(base*view.zoom*2)
       if(w<520)view.center[1]+=24/(base*view.zoom)
     }
@@ -55,14 +55,14 @@ export function bindAtlas(menu,canvas){
     ctx.strokeStyle='#cbe3ed0b';ctx.stroke()
     ctx.save()
     ctx.translate(x,y);ctx.scale(k,k)
-    ctx.fillStyle='#153c51'
+    ctx.fillStyle='#6f7cb0'
     ctx.fillRect(-20000,-20000,40000,40000)
     ctx.save()
     ctx.rotate(angle)
     for(const island of islets){
       ctx.beginPath()
       for(let i=0;i<32;i++)ctx.lineTo(...rim(island,i))
-      ctx.closePath();ctx.fillStyle='#819954';ctx.fill()
+      ctx.closePath();ctx.fillStyle='#9bbd68';ctx.fill()
       ctx.strokeStyle='#d5bf80';ctx.lineWidth=10;ctx.stroke()
     }
     ctx.fillStyle='#a6977b'
@@ -71,7 +71,7 @@ export function bindAtlas(menu,canvas){
     const mid=nearest(...view.center),range=Math.hypot(w,h)*1.8/k+620
 
     const step=k<.3?48:10
-    const minor=new Path2D(),path=new Path2D(),main=new Path2D()
+    const minor=new Path2D(),path=new Path2D(),main=new Path2D(),spans=new Path2D()
     function line(p,a,b,l){
       p.moveTo(...project(a,l))
       for(let d=a+step;d<b;d+=step)p.lineTo(...project(d,l))
@@ -88,7 +88,7 @@ export function bindAtlas(menu,canvas){
       ctx.beginPath()
       for(let l=shore;l<=spacing-shore;l+=5)ctx.lineTo(...project(d,origin+l))
       for(let l=spacing-shore;l>=shore;l-=5)ctx.lineTo(...project(d+80,origin+l))
-      ctx.fillStyle='#898657';ctx.fill()
+      ctx.fillStyle='#8fae62';ctx.fill()
     }
     const lo=Math.max(from,Math.floor((mid-range)/20)*20),hi=Math.min(to,mid+range)
     if(hi<=lo)continue
@@ -98,7 +98,7 @@ export function bindAtlas(menu,canvas){
       for(let l=-shore;l<=shore;l+=25)ctx.lineTo(...project(end+dir*headland(l,origin,dir),origin+l))
       for(let l=shore;l>=-shore;l-=25)ctx.lineTo(...project(end,origin+l))
       ctx.closePath()
-      ctx.fillStyle='#648251';ctx.fill()
+      ctx.fillStyle='#8fae62';ctx.fill()
       ctx.strokeStyle='#c8ad78';ctx.lineWidth=14;ctx.stroke()
     }
     for(const l of avenues)line(l?path:main,lo,hi,l+origin)
@@ -108,11 +108,11 @@ export function bindAtlas(menu,canvas){
         const l=origin+avenues[i-1]
         if(!cutStreet(j,l))transverse(path,j,l,origin+avenues[i])
       }
-      if(bridge(j,origin))transverse(path,j,origin+coast,origin+spacing-coast)
+      if(bridge(j,origin))transverse(spans,j,origin+coast,origin+spacing-coast)
     }
     // Draw the beaches and open sea beneath the road network.
     for(const side of [-1,1]){
-      for(const [edge,outer,color] of [[0,coast+7,k<.32?'#9e6955':'#263638'],[582,shore,'#a5926a'],[coast+7,582,'#566764']]){
+      for(const [edge,outer,color] of [[0,coast+7,k<.32?'#d58a74':'#263638'],[582,shore,'#a5926a'],[coast+7,582,'#566764']]){
         ctx.beginPath()
         for(let d=lo;d<hi;d+=20)ctx.lineTo(...project(d,origin+side*edge))
         for(let l=edge;l<outer;l+=20)ctx.lineTo(...project(hi,origin+side*l))
@@ -121,13 +121,13 @@ export function bindAtlas(menu,canvas){
         ctx.closePath();ctx.fillStyle=color;ctx.fill()
       }
     }
-    ctx.lineWidth=28;ctx.strokeStyle='#196780'
+    ctx.lineWidth=28;ctx.strokeStyle='#7484bb'
     for(const l of waterways){
       ctx.beginPath()
       for(let d=lo;d<=hi;d+=10)ctx.lineTo(...project(d,origin+bankAt(d,l,origin)))
       ctx.stroke()
     }
-    ctx.fillStyle='#174b63'
+    ctx.fillStyle='#6f7cb0'
     for(let d=Math.floor(lo/80)*80;d<hi;d+=80)if(channel(d,origin)){
       ctx.beginPath()
       for(let l=-shore;l<=shore;l+=25)ctx.lineTo(...project(d,origin+l))
@@ -136,7 +136,7 @@ export function bindAtlas(menu,canvas){
     }
     // Project every corner to follow the curved blocks even at street zoom.
     const district=origin/spacing+2
-    const roof=['#ae7955','#935c49','#bb7758','#92685a','#af8065'][district]
+    const roof=['#e08a70','#d57966','#e59a78','#cf8272','#dd9078'][district]
     function parcel(d,l,r,depth,color){
       if(Math.abs(l)>175&&alleyDistance(d,origin+(l+r)/2)<depth+6)return
       ctx.beginPath()
@@ -171,6 +171,7 @@ export function bindAtlas(menu,canvas){
     }
     stroke(minor,'#2e2520',12*unit)
     stroke(minor,'#ecce9f',7*unit)
+    stroke(spans,'#d9d2c4',5*unit)
     stroke(path,'#101619',11*unit);stroke(main,'#101619',14*unit)
     stroke(path,'#98a4aa',7*unit);stroke(main,'#e6ecea',10*unit)
     if(k>.6)stroke(main,'#84949a',.85)
