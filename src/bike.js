@@ -1,6 +1,5 @@
 // The motorcycle: one converted model (art/bike.py), drawn in place of the car.
 import * as T from 'three'
-import {driverKit,driverFinish} from './glazing.js'
 import {binary} from './asset.js'
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
@@ -33,7 +32,6 @@ void main(){
   gl_Position=projectionMatrix*(modelViewMatrix*vec4(position,1.));
 }`
 const fragmentShader=/*glsl*/`
-${driverFinish}
 uniform sampler2D map;
 uniform float textured,metal,rough,weave,wear;
 uniform vec3 tone;
@@ -70,11 +68,6 @@ void main(){
   vec3 mirror=textureLod(probe,reflect(-v,n),gloss*6.).rgb;
   vec3 f=mix(vec3(.04),base,shine)+(1.-gloss)*pow(1.-nv,5.)*.6;
   lit+=mirror*f*(1.-gloss*.7)+keyLight*shade*spec*(1.-gloss)*.6;
-  if(weave<-.5){
-    vec3 h=vLocal/vec3(${driverKit.crown.join(",")});
-    float rim=1.-nv;
-    lit=driverHelmet(h,.52+.47*sat(.28+n.y),rim*rim,mirror)+keyLight*shade*spec*.24;
-  }
   // A low alpha tag marks body pixels for the temporal filter.
   gl_FragColor=vec4(aerial(lit,vWorld),.04);
 }`
@@ -98,6 +91,48 @@ export async function loadBike(u,lib){
   }))
   return new Bike(u,lib,head,buf,4+size,textures)
 }
+// A single, reusable instrument texture on the H2 handlebar cluster.
+export function readings(s,imperial){
+  return {speed:Math.round(Math.abs(s.vel)*3.6*(imperial?.621371:1)),
+    gear:s.gear<0?'R':s.gear||'N',unit:imperial?'MPH':'KM/H',
+    rpm:Math.round(clamp(s.rpm/s.maxRPM,0,1)*32)}
+}
+function instrument(){
+  const canvas=document.createElement('canvas')
+  canvas.width=384;canvas.height=160
+  const c=canvas.getContext('2d'),texture=new T.CanvasTexture(canvas)
+  texture.generateMipmaps=false;texture.minFilter=T.LinearFilter
+  const mesh=new T.Mesh(new T.PlaneGeometry(.266,.111),new T.MeshBasicMaterial({map:texture,toneMapped:false}))
+  mesh.position.set(0,1.022,-.41)
+  mesh.rotation.x=-.6
+  mesh.visible=false
+  let previous=''
+  mesh.refresh=(s,imperial)=>{
+    const {rpm,speed,gear,unit}=readings(s,imperial)
+    const key=[rpm,speed,gear,unit].join('/')
+    if(key===previous)return
+    previous=key
+    c.fillStyle='#080d11';c.fillRect(0,0,384,160)
+    c.strokeStyle='#485359';c.lineWidth=6;c.strokeRect(3,3,378,154)
+    for(let i=0;i<32;i++){
+      c.fillStyle=i>=rpm?'#243036':i>=29?'#ff4632':i>=25?'#ffcb42':'#76fb56'
+      c.fillRect(17+11*i,17,9,22)
+    }
+    function text(value,x,y,size,colour){
+      c.font='bold '+size+'px sans-serif';c.fillStyle=colour;c.fillText(value,x,y)
+    }
+    c.textAlign='right'
+    text(speed,202,132,108,'#f5ffff')
+    text(unit,273,128,25,'#beccd1')
+    text('RPM',271,77,20,'#78f85c')
+    c.textAlign='center'
+    text(gear,324,132,84,rpm>=29?'#ff5745':'#92ff6a')
+    text('GEAR',324,64,17,'#c3cdd2')
+    texture.needsUpdate=true
+  }
+  return mesh
+}
+
 class Bike extends T.Group{
   constructor(u,lib,head,buf,at,textures){
     super()
@@ -133,6 +168,8 @@ class Bike extends T.Group{
       const mesh=new T.Mesh(g,material)
       ;({front:this.front,rear:this.rear,body:this.sprung})[part.group].add(mesh)
     }
+    this.meter=instrument()
+    this.sprung.add(this.meter)
     this.rider=new Rider(paint)
     this.add(this.rider)
     this.traverse(o=>o.layers.set(2))
@@ -173,7 +210,11 @@ class Bike extends T.Group{
     this.updateMatrixWorld()
   }
   // First person: the head and torso are hidden so they do not fill the view.
-  seat(on){this.rider.seat(on)}
+  seat(on,s,imperial){
+    this.rider.seat(on)
+    this.meter.visible=on
+    if(on)this.meter.refresh(s,imperial)
+  }
   eye(camera,look=0){
     camera.position.set(0,1.43,.2).applyEuler(this.lean.rotation).add(this.lean.position).applyQuaternion(this.quaternion).add(this.position)
     camera.quaternion.copy(this.quaternion).multiply(spin.setFromEuler(turn.set(-.2+this.lean.rotation.x*.7+this.rider.tuck*.025,-look,this.lean.rotation.z*.55,'YXZ')))
@@ -185,10 +226,11 @@ const HIP=new T.Vector3(0,.87,.27),DOWN=new T.Vector3(0,1,0)
 class Rider extends T.Group{
   constructor(paint){
     super()
-    const leather=paint(new T.Vector3(...driverKit.suit),.1,.5)
-    const panel=paint(new T.Vector3(...driverKit.glove),.15,.4)
+    const leather=paint(new T.Vector3(.085,.09,.1),.1,.5)
+    const panel=paint(new T.Vector3(.16,.66,.08),.15,.4)
     const black=paint(new T.Vector3(.04,.04,.045),.2,.6)
-    const shell=paint(new T.Vector3(.093,.101,.116),.35,.08,null,-1)
+    const shell=paint(new T.Vector3(.07,.08,.09),.35,.08)
+    const visor=paint(new T.Vector3(.015,.018,.025),.9,.03)
     this.upper=new T.Group()
     this.add(this.upper)
     const at=p=>new T.Vector3(...p).sub(HIP)
@@ -208,20 +250,16 @@ class Rider extends T.Group{
     }
     const ball=(parent,p,r,material)=>add(parent,new T.SphereGeometry(r,20,14),material,at(p))
     // Back, shoulders and chest, crouched over the tank.
-    const torso=ball(this.upper,[0,1.05,.116],1,leather)
-    torso.scale.set(...driverKit.chest)
-    torso.rotation.x=-.7
-    for(const sign of [-1,1]){
-      limb(this.upper,[sign*.105,.944,.285],[sign*.116,1.206,.038],.014,panel)
-    }
+    limb(this.upper,[0,.91,.24],[0,1.06,.11],.108,leather,1.15)
+    limb(this.upper,[0,1.04,.125],[0,1.17,.01],.125,leather,1.35)
+    limb(this.upper,[-.13,1.2,-.04],[.13,1.2,-.04],.095,leather)
+    limb(this.upper,[0,1.09,.245],[0,1.21,.135],.02,panel,1.8)
     this.tuck=this.hang=this.twist=0
     this.arms=[];this.legs=[]
     limb(this.upper,[0,1.22,-.07],[0,1.3,-.15],.055,black)
-    for(const part of ['crown','chin']){
-      const g=new T.SphereGeometry(1,32,20).scale(...driverKit[part])
-      if(part==='chin')g.translate(...driverKit.offset.map(v=>-v))
-      add(this.upper,g,shell,at([0,1.37,-.2]))
-    }
+    ball(this.upper,[0,1.37,-.2],.135,shell).scale.set(1,.98,1.1)
+    ball(this.upper,[0,1.365,-.262],.1,visor).scale.set(1.12,.62,.92)
+    limb(this.upper,[0,1.49,-.24],[0,1.47,-.11],.018,panel)
     ball(this,[0,.87,.27],.13,leather).scale.set(1.2,.82,1)
     for(const s of [-1,1]){
       // Arms reach to the grips.
@@ -230,7 +268,7 @@ class Rider extends T.Group{
         top:limb(this,shoulder,elbow,.058,leather),fore:limb(this,elbow,wrist,.043,leather),
         joint:ball(this,elbow,.062,panel)}
       // The glove turns with the grip it holds.
-      arm.hand=add(this,new T.SphereGeometry(1,14,10).scale(.046,.038,.062),panel,at([s*.315,.875,-.365]))
+      arm.hand=add(this,new T.BoxGeometry(.085,.058,.085),black,at([s*.315,.875,-.365]))
       add(arm.hand,new T.BoxGeometry(.088,.022,.05),panel,new T.Vector3(0,.038,.012))
       this.arms.push(arm)
       // Knees grip the tank and boots rest on the pegs.

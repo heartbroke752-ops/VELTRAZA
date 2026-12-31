@@ -556,7 +556,7 @@ export class Renderer {
     this.cockpit.root.visible=driving
     if(this.bike){
       this.bike.visible=riding&&(this.car.visible||firstPerson)
-      this.bike.seat(firstPerson)
+      this.bike.seat(firstPerson,s,this.cockpit.imperial)
     }
     if(riding)this.car.visible=false
     this.u.shadowSize?.value.set(riding?.34:1,riding?.55:1)

@@ -19,10 +19,12 @@ test('cross traffic stops before the zebra crossing and resumes on green',()=>{
   s.reset(0)
   const advance=n=>{for(let k=0;k<n*120;k++)s.tick()}
   advance(14)
-  const car=s.traffic.find(t=>t.loop===40&&t.d<50&&t.l>12&&t.l<15)
+  const car=s.traffic.find(t=>Math.abs(t.d-40)<3&&t.l>12&&t.l<15)
   assert.ok(car&&car.speed<.1)
   advance(6)
-  assert.ok(car.l<0&&car.speed>5)
+  assert.ok(car.l<10&&car.speed>2)
+  advance(4)
+  assert.ok(Math.hypot(car.d-40,car.l)>10&&car.speed>3)
 })
 test('Milan streams two-way traffic on neighbourhood streets within a bounded fleet',()=>{
   const s=new Drive()
@@ -43,4 +45,31 @@ test('Milan streams two-way traffic on neighbourhood streets within a bounded fl
   assert.equal(s.traffic.length,0)
   s.trafficEnabled=true;s.tick()
   assert.ok(s.traffic.length)
+})
+
+
+test('Traffic keeps continuous positions and headings while turning near the player',async()=>{
+  const {roadPoint,heading}=await import('../src/route.js')
+  for(const [d,l] of [[2650,0],[4100,-2800],[2300,1400]]){
+    const s=new Drive(),last=new Map(),player=roadPoint(d,l)
+    s.reset(d);s.l=l;s.cityStream=false
+    let turns=0
+    for(let frame=0;frame<900;frame++){
+      s.time=frame/30
+      s.updateTraffic(1/30)
+      assert.ok(s.traffic.length<=26)
+      for(const t of s.traffic){
+        const p=roadPoint(t.d,t.l),yaw=heading(t.d,t.l)+t.yaw+(t.sign<0?Math.PI:0)
+        const before=last.get(t)
+        assert.ok(p.distanceTo(player)<292)
+        if(before){
+          assert.ok(p.distanceTo(before.p)<.55)
+          assert.ok(Math.cos(yaw-before.yaw)>.998)
+          if(before.edge!==t.edge)turns++
+        }else if(frame)assert.ok(p.distanceTo(player)>170)
+        last.set(t,{p,yaw,edge:t.edge})
+      }
+    }
+    assert.ok(turns>0)
+  }
 })

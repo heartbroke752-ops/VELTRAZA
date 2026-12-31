@@ -275,7 +275,7 @@ export class Strada {
     s.updateTraffic(0)
     this.trial.show(s,p.rival)
     this.audio.apply()
-    // The bike has no dashboard, so its dials stay on screen in every view.
+    // Keep the HUD readable alongside the H2 instrument cluster.
     this.hud.updatePrefs(s.riding&&p.camera===4?{...p,camera:3}:p)
     this.hud.nextMap=0
     this.save()

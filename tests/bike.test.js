@@ -69,3 +69,12 @@ test('Hard drive lifts the front, hard braking the rear, and cruising neither',(
   assert.equal(bikeAttitude(-16,0,0,30).lift,0)
   assert.ok(bikeAttitude(8,1,0,10).squat>0&&bikeAttitude(-12,0,1,10).squat<0)
 })
+
+test('H2 cluster follows speed, units, gear and rev limit',async()=>{
+  const {readings}=await import('../src/bike.js')
+  const s={vel:25,gear:3,rpm:6000,maxRPM:12000}
+  assert.deepEqual(readings(s,false),{speed:90,gear:3,rpm:16,unit:'KM/H'})
+  assert.equal(readings(s,true).speed,56)
+  assert.equal(readings({...s,gear:-1},true).gear,'R')
+  assert.equal(readings({...s,rpm:14000},true).rpm,32)
+})
