@@ -7,7 +7,7 @@ import {light,phase} from './city-traffic.js'
 const coats=[0xb35536,0x354759,0xe1be71,0x538385,0x63605c,0x813748,0xabc1cd]
 const skins=[0xe7ac84,0x995f42,0xc58b60,0xeac19b]
 const bulbs=[0xff2811,0xffab05,0x05ff80]
-const dark=0x222627
+const dark=0x66727a
 const up=new T.Vector3(0,1,0),axis=new T.Vector3(),object=new T.Object3D(),color=new T.Color()
 const {PI,abs,sin,cos}=Math
 

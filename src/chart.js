@@ -95,8 +95,8 @@ export class Chart{
       c.save()
       c.rotate(-a);c.scale(scale,scale);c.translate(-pos.x,-pos.z)
       // Project static streets once. Reuse only tiles touching the minimap.
-      if(!this.tiles){
-        this.tiles=new Map()
+      if(!this.streets){
+        this.streets=new Map()
         for(const e of roads){
           const count=Math.ceil(e.length/9)
           let prev,last
@@ -104,8 +104,8 @@ export class Chart{
             const q=along(e,i*e.length/count),p=world(q.d,q.l)
             if(prev){
               const key=Math.floor(p.x/256)*1000+Math.floor(p.z/256)
-              if(!this.tiles.has(key))this.tiles.set(key,new Path2D())
-              const path=this.tiles.get(key)
+              if(!this.streets.has(key))this.streets.set(key,new Path2D())
+              const path=this.streets.get(key)
               if(path!==last)path.moveTo(prev.x,prev.z)
               path.lineTo(p.x,p.z)
               last=path
@@ -118,7 +118,7 @@ export class Chart{
       const r=225/scale+48
       for(let x=Math.floor((pos.x-r)/256);x<=(pos.x+r)/256;x++)
         for(let z=Math.floor((pos.z-r)/256);z<=(pos.z+r)/256;z++){
-          const path=this.tiles.get(x*1000+z)
+          const path=this.streets.get(x*1000+z)
           if(path)c.stroke(path)
         }
       c.fillStyle='#ffd085'

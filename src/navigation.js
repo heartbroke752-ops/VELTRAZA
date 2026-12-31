@@ -77,7 +77,7 @@ export function compass(canvas,chart){
       }
       c.lineWidth=7;c.strokeStyle='#082731';c.stroke()
       c.lineWidth=4;c.strokeStyle='#52f8ce';c.stroke()
-    }else{
+    }else if(!milan){
       c.beginPath()
       for(let i=0;i<111;i++){
         const t=d+i*5

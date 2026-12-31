@@ -1,4 +1,5 @@
 import {contourStation,surveyAt,piers} from './lagoon.js'
+import {paintCity,SEA} from './atlas-art.js'
 import {roadPoint,heading,LENGTH,sections,clamp} from './route.js'
 import {fountain,parkLink,headland,islands,spacing,islandAt,sightIslands,highlights,sightOffsets,shore,sights} from './city-route.js'
 import {roads,nodes,lots,quarter,itinerary,nearestStreet,traceStreet,traceLeg} from './quarters.js'
@@ -40,8 +41,8 @@ export function bindAtlas(menu,canvas){
     const base=Math.min(w/448,h/318)
     if(view.overview){
       const left=w<520?0:w<701?130:198
-      view.zoom=Math.min((w-left-35)/11600,(h-108)/7600)/base
-      view.center=[390,-3150]
+      view.zoom=Math.min((w-left-35)/10000,(h-108)/7200)/base
+      view.center=[-200,-2800]
       view.center[0]-=left/(base*view.zoom*2)
       if(w<520)view.center[1]+=24/(base*view.zoom)
     }
@@ -56,7 +57,7 @@ export function bindAtlas(menu,canvas){
     ctx.strokeStyle='#cbe3ed0b';ctx.stroke()
     ctx.save()
     ctx.translate(x,y);ctx.scale(k,k)
-    ctx.fillStyle='#0b202c'
+    ctx.fillStyle=SEA
     ctx.fillRect(-20000,-20000,40000,40000)
     ctx.save()
     ctx.rotate(angle)
@@ -64,6 +65,9 @@ export function bindAtlas(menu,canvas){
     for(const [x,z,w,h] of piers)ctx.fillRect(x-w/2,z-h/2,w,h)
     ctx.restore()
     const mid=nearest(...view.center),range=Math.hypot(w,h)*1.8/k+620
+    const whole=k<.3
+    if(whole)paintCity(ctx)
+    else{
 
     for(const {x:origin,from,to} of islands){
     for(let d=from;d<to;d+=80)if(parkLink(d,origin)){
@@ -139,12 +143,13 @@ export function bindAtlas(menu,canvas){
       }
     }
     tiles.forEach((tile,i)=>{ctx.fillStyle=palette[i];ctx.fill(tile)})
+    }
     const paths=[new Path2D(),new Path2D(),new Path2D()]
     function trace(path,a,b){
       path.moveTo(...project(a.d,a.l))
       traceStreet(a,b,k<.2?16:4,(d,l)=>path.lineTo(...project(d,l)))
     }
-    for(const e of roads)if(Math.abs(e.a.d-mid)<range+500)
+    if(!whole)for(const e of roads)if(Math.abs(e.a.d-mid)<range+500)
       trace(paths[e.kind==='street'?e.w<4?0:1:2],e.a,e.b)
     function stroke(p,color,width){
       ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke(p)
@@ -153,7 +158,7 @@ export function bindAtlas(menu,canvas){
     const unit=Math.max(1,Math.min(1.9,1/k))
     paths.forEach((p,i)=>stroke(p,'#192429',(10+i*4)*unit))
     paths.forEach((p,i)=>stroke(p,['#93a5aa','#d1d9d6','#fff2cc'][i],(6+i*3)*unit))
-    for(const n of nodes)if(n.circle){
+    if(!whole)for(const n of nodes)if(n.circle){
       ctx.beginPath();ctx.arc(...project(n.d,n.l),Math.max(7,1/k),0,Math.PI*2)
       ctx.fillStyle='#496541';ctx.fill();ctx.lineWidth=Math.max(3,.7/k);ctx.strokeStyle='#efd294';ctx.stroke()
     }

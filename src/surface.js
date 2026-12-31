@@ -544,5 +544,7 @@ export function surfaceMaterials(u){
   const bankDepth=mat('void main(){if(P.y<.3)discard;gl_FragColor=vec4(0.);}')
   bankDepth.name='Near bank depth'
   bankDepth.colorWrite=false
-  return {stream:mat(streamFrag),road:mat(glint+roadFrag),hill:mat(groundFrag),hard:mat(hardFrag),sign:mat(signFrag),bankDepth}
+  return {stream:mat(streamFrag),road:mat(glint+(milan?roadFrag.replace('vec3 c=base*(amb',
+    // Rain-polished city asphalt keeps a mirror from the chase camera too.
+    'reflectivity=min(.82,reflectivity*1.9+.05*moisture*valid*(1.-smoothstep(60.,180.,dist)));\n  vec3 c=base*(amb'):roadFrag)),hill:mat(groundFrag),hard:mat(hardFrag),sign:mat(signFrag),bankDepth}
 }

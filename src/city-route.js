@@ -25,11 +25,10 @@ export const islands=[
   {x:-2800,from:2880,to:5440,name:'San Luca'},
   {x:-1400,from:1440,to:5280,name:'Brera'},
   {x:0,from:0,to:cityLength,name:'Milano'},
-  {x:1400,from:800,to:4480,name:'Porta Romana'},
-  {x:2800,from:2240,to:4480,name:'Isola'}
+  {x:1400,from:800,to:4480,name:'Porta Romana'}
 ]
-export const islandAt=l=>islands[Math.max(0,Math.min(4,Math.round(l/spacing)+2))]
-export const sightIslands=[0,0,0,0,0,0,0,0,1400,-1400,-2800,2800]
+export const islandAt=l=>islands[Math.max(0,Math.min(3,Math.round(l/spacing)+2))]
+export const sightIslands=[0,0,0,0,0,0,0,0,1400,-1400,-2800,-1400]
 export const sightOffsets=[-36,31,-43,30,-37,42,48,44,44,-39,30,-42]
 export const highlights=[0,8,9,10,11]
 export function parkLink(d,x){
@@ -43,7 +42,7 @@ export const exploring=s=>milan&&(s.mode==='drive'||s.mode==='pair')
 
 export function bridge(j,left){
   const right=left+spacing
-  if(left< -2800||right>2800||j<firstJunction||j>lastJunction)return false
+  if(left< -2800||right>1400||j<firstJunction||j>lastJunction)return false
   const a=islandAt(left),b=islandAt(right)
   if(parkLink(j,left))return true
   if(left===-2800)return [3080,3400,4040,4680,5000].includes(j)
